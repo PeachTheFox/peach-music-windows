@@ -46,7 +46,9 @@ function validateLibrary(input) {
     if (p.folderId != null && !folderIds.has(p.folderId)) throw new Error('Playlist refers to an unknown folder.');
     if (p.cover != null && !COVER.test(p.cover)) throw new Error('Invalid playlist cover.');
     if (!Array.isArray(p.trackIds) || p.trackIds.length > 100000 || p.trackIds.some(id => !ids.has(id)) || new Set(p.trackIds).size !== p.trackIds.length) throw new Error('Invalid playlist tracks.');
-    return { id: p.id, name: cleanText(p.name, 200) || 'Untitled playlist', folderId: p.folderId || null, cover: p.cover || null, trackIds: [...p.trackIds] };
+    const trackAddedAt = Object.fromEntries(p.trackIds.map(id => [id, Number.isFinite(p.trackAddedAt?.[id]) && p.trackAddedAt[id] >= 0 ? p.trackAddedAt[id] : 0]));
+    const sort = ['manual', 'newest', 'oldest', 'title', 'artist', 'album', 'duration'].includes(p.sort) ? p.sort : 'manual';
+    return { id: p.id, name: cleanText(p.name, 200) || 'Untitled playlist', folderId: p.folderId || null, cover: p.cover || null, trackIds: [...p.trackIds], trackAddedAt, sort };
   });
   if (!playlistIds.has('favorites')) throw new Error('The Favorites playlist is missing.');
   const settings = input.settings || {};
@@ -197,13 +199,14 @@ class Library {
       switch (action.type) {
         case 'track.edit': { const t = track(); for (const field of ['title', 'artist', 'album']) if (field in action) t[field] = cleanText(action[field]); break; }
         case 'track.remove': this.state.tracks = this.state.tracks.filter(t => t.id !== action.id); this.state.playlists.forEach(p => { p.trackIds = p.trackIds.filter(id => id !== action.id); }); break;
-        case 'favorite': { const p = this.state.playlists.find(p => p.id === 'favorites'); if (!this.state.tracks.some(t => t.id === action.id)) throw new Error('Track not found.'); p.trackIds = p.trackIds.includes(action.id) ? p.trackIds.filter(id => id !== action.id) : [...p.trackIds, action.id]; break; }
+        case 'favorite': { const p = this.state.playlists.find(p => p.id === 'favorites'); if (!this.state.tracks.some(t => t.id === action.id)) throw new Error('Track not found.'); if (p.trackIds.includes(action.id)) p.trackIds = p.trackIds.filter(id => id !== action.id); else { p.trackIds.unshift(action.id); p.trackAddedAt = { ...p.trackAddedAt, [action.id]: Date.now() }; } break; }
         case 'playlist.create': this.state.playlists.push({ id: crypto.randomUUID(), name: cleanText(action.name, 200) || 'Untitled playlist', folderId: action.folderId || null, cover: null, trackIds: [] }); break;
         case 'playlist.edit': { const p = playlist(); if ('name' in action) p.name = cleanText(action.name, 200) || 'Untitled playlist'; if ('folderId' in action) p.folderId = action.folderId || null; break; }
         case 'playlist.delete': if (action.id === 'favorites') throw new Error('Favorites cannot be deleted.'); this.state.playlists = this.state.playlists.filter(p => p.id !== action.id); break;
-        case 'playlist.add': { const p = playlist(); const ids = new Set(this.state.tracks.map(t => t.id)); for (const id of action.trackIds) if (ids.has(id) && !p.trackIds.includes(id)) p.trackIds.push(id); break; }
+        case 'playlist.add': { const p = playlist(); const ids = new Set(this.state.tracks.map(t => t.id)); const incoming = [...new Set(action.trackIds)].filter(id => ids.has(id) && !p.trackIds.includes(id)); p.trackIds = [...incoming, ...p.trackIds]; p.trackAddedAt = { ...p.trackAddedAt, ...Object.fromEntries(incoming.map(id => [id, Date.now()])) }; break; }
+        case 'playlist.sort': { const p = playlist(); if (!['manual', 'newest', 'oldest', 'title', 'artist', 'album', 'duration'].includes(action.sort)) throw new Error('Unknown sort order.'); p.sort = action.sort; break; }
         case 'playlist.remove': { const p = playlist(); p.trackIds = p.trackIds.filter(id => !action.trackIds.includes(id)); break; }
-        case 'playlist.reorderTracks': { const p = playlist(); if (p.trackIds.length !== action.trackIds.length || action.trackIds.some(id => !p.trackIds.includes(id))) throw new Error('The playlist changed. Please try again.'); p.trackIds = [...action.trackIds]; break; }
+        case 'playlist.reorderTracks': { const p = playlist(); if (p.trackIds.length !== action.trackIds.length || action.trackIds.some(id => !p.trackIds.includes(id))) throw new Error('The playlist changed. Please try again.'); p.trackIds = [...action.trackIds]; p.sort = 'manual'; break; }
         case 'playlist.move': { const p = playlist(); p.folderId = action.folderId || null; this.state.playlists = this.state.playlists.filter(x => x.id !== p.id); const i = this.state.playlists.findIndex(x => x.id === action.beforeId); this.state.playlists.splice(i < 0 ? this.state.playlists.length : i, 0, p); break; }
         case 'folder.create': this.state.folders.push({ id: crypto.randomUUID(), name: cleanText(action.name, 200) || 'Untitled folder' }); break;
         case 'folder.edit': { const f = this.state.folders.find(f => f.id === action.id); if (!f) throw new Error('Folder not found.'); f.name = cleanText(action.name, 200) || 'Untitled folder'; break; }

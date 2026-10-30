@@ -22,7 +22,7 @@ async function serve(request) {
     const url = new URL(request.url);
     let file, mime;
     if (url.hostname === 'app') {
-      const names = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/icons.js': 'icons.js' };
+      const names = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/icons.js': 'icons.js', '/track-drag.js': 'track-drag.js' };
       if (!names[url.pathname]) return new Response('Not found', { status: 404 });
       file = path.join(__dirname, 'renderer', names[url.pathname]);
       mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(file)];

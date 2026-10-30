@@ -1,12 +1,17 @@
-PEACH MUSIC 0.1
+PEACH MUSIC 0.2.0
 
 Extract the entire archive to a writable folder, then open Peach Music.exe.
 Keep the supporting files and folders next to the executable.
 
 Add music with Import music, or copy audio into the Music folder and click Scan folders.
 MP3, WAV, FLAC, M4A, AAC, OGG and OPUS can be imported. Playback depends on the codec.
-Use Edit details for track titles, artists, albums, and cropped cover images.
-Drag playlist tracks by their handle to reorder them. Drag playlists to reorder or move into folders.
+Click a track cover or title to play the list starting at that track.
+Use Track options > Edit details for titles, artists, albums, and cropped cover images.
+New playlist tracks go to the top. Use the sort menu for manual order, title, artist,
+album, duration, or date added. Returning to Manual order restores your arrangement.
+Drag tracks by their handle in Manual order; a moving row and gap preview the placement.
+Escape cancels a drag. Drag playlists to reorder or move them into folders.
+Click the volume icon to mute/unmute. Search stays pinned at the top of the tab.
 
 Data, Music, Covers and Backups are stored next to the executable.
 Closing the window keeps music playing in the tray. Use the tray menu > Quit to exit.

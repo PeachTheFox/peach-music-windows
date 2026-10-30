@@ -30,6 +30,7 @@ const paths = {
   image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1"/><path d="m3 17 6-6 5 5 3-3 4 4"/>',
   scan: '<path d="M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5M6 12h12"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
+  minus: '<path d="M5 12h14"/>',
   trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>',
   warning: '<path d="m12 3 10 18H2zM12 9v5M12 17h.01"/>',
   disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M6 11a6 6 0 0 1 5-5m2 12a6 6 0 0 0 5-5"/>',

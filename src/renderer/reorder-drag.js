@@ -41,7 +41,7 @@ export function installReorderDrag({ handleSelector, itemSelector, key, layout =
   }
   function activate() {
     const d = drag, rect = d.item.getBoundingClientRect();
-    d.active = true; onActive(true);
+    d.active = true;
     d.preview = d.item.cloneNode(true); d.preview.classList.add('drag-preview', 'reorder-preview');
     d.preview.style.width = `${rect.width}px`; d.preview.style.height = `${rect.height}px`;
     d.preview.removeAttribute(key); d.preview.removeAttribute('draggable');
@@ -60,7 +60,7 @@ export function installReorderDrag({ handleSelector, itemSelector, key, layout =
     d.container.querySelectorAll(itemSelector).forEach(el => el.getAnimations().forEach(a => a.cancel()));
     if (document.body.hasPointerCapture(d.pointerId)) document.body.releasePointerCapture(d.pointerId);
     document.body.classList.remove('reorder-dragging'); drag = null;
-    if (d.active) onActive(false);
+    onActive(false);
   }
   async function finish(cancel = false) {
     if (!drag || drag.finishing) return;
@@ -80,6 +80,7 @@ export function installReorderDrag({ handleSelector, itemSelector, key, layout =
     const item = handle.closest(itemSelector); if (!item) return;
     const rect = item.getBoundingClientRect(); event.preventDefault();
     drag = { item, container: item.parentElement, id: item.getAttribute(key), pointerId: event.pointerId, x: event.clientX, y: event.clientY, originX: event.clientX, originY: event.clientY, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, width: rect.width, height: rect.height, active: false };
+    onActive(true);
     document.body.setPointerCapture(event.pointerId);
   });
   document.addEventListener('pointermove', event => {

@@ -39,7 +39,6 @@ export function installTrackDrag({ onDrop, onActive }) {
   function activate() {
     const rect = drag.row.getBoundingClientRect();
     drag.active = true;
-    onActive(true);
     drag.preview = drag.row.cloneNode(true);
     drag.preview.classList.add('drag-preview');
     drag.preview.removeAttribute('data-track');
@@ -68,7 +67,7 @@ export function installTrackDrag({ onDrop, onActive }) {
     document.body.classList.remove('track-dragging');
     if (document.body.hasPointerCapture(d.pointerId)) document.body.releasePointerCapture(d.pointerId);
     drag = null;
-    if (d.active) onActive(false);
+    onActive(false);
   }
   async function finish(cancel = false) {
     if (!drag || drag.finishing) return;
@@ -91,6 +90,8 @@ export function installTrackDrag({ onDrop, onActive }) {
     const rect = row.getBoundingClientRect();
     event.preventDefault();
     drag = { row, table: row.parentElement, id: row.dataset.track, pointerId: event.pointerId, originX: event.clientX, originY: event.clientY, x: event.clientX, y: event.clientY, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, active: false };
+    // Freeze list rendering from pointer-down, including the activation threshold.
+    onActive(true);
     document.body.setPointerCapture(event.pointerId);
   });
   document.addEventListener('pointermove', event => {

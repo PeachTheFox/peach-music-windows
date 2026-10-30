@@ -192,6 +192,51 @@ class Library {
     await this.save();
     return report;
   }
+  async deletionFiles(id) {
+    if (!this.state.tracks.some(t => t.id === id)) throw new Error('Track not found.');
+    const music = await fs.realpath(path.join(this.root, 'Music'));
+    const files = [];
+    for (const [relative, entry] of Object.entries(this.index)) {
+      if (entry.id !== id) continue;
+      const file = this.localPath(relative);
+      if (!file) throw new Error('An audio location is outside the Music folder. Nothing was deleted.');
+      let resolved;
+      try { resolved = await fs.realpath(file); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
+      const within = path.relative(music, resolved);
+      if (!within || within.startsWith('..' + path.sep) || path.isAbsolute(within) || within === '..' || (await fs.lstat(file)).isSymbolicLink()) throw new Error('An audio location points outside its normal Music folder. Nothing was deleted.');
+      if (!AUDIO.has(path.extname(file).toLowerCase()) || await fingerprint(file) !== id) throw new Error('An audio file has changed. Scan the Music folder before deleting it. Nothing was deleted.');
+      files.push(relative);
+    }
+    return files.sort();
+  }
+  async previewDeleteTrack(id) {
+    const files = await this.deletionFiles(id);
+    const token = crypto.randomUUID(); this.pendingDeletion = { token, id, files };
+    return { token, files };
+  }
+  async deleteTrack(token) {
+    const plan = this.pendingDeletion;
+    if (!plan || plan.token !== token) throw new Error('Choose the track again before deleting it.');
+    this.pendingDeletion = null;
+    const files = await this.deletionFiles(plan.id);
+    if (JSON.stringify(files) !== JSON.stringify(plan.files)) throw new Error('The files changed. Review the deletion again. Nothing was deleted.');
+    let deleted = 0;
+    try {
+      for (const relative of files) {
+        await fs.unlink(this.localPath(relative));
+        delete this.index[relative]; deleted++;
+      }
+    } catch (error) {
+      // Keep metadata and all remaining copies when the filesystem rejects a deletion.
+      await this.save();
+      throw new Error(`Could not delete all audio files (${deleted} of ${files.length} deleted). The library entry was kept. ${error.message}`);
+    }
+    for (const [relative, entry] of Object.entries(this.index)) if (entry.id === plan.id) delete this.index[relative];
+    this.state.tracks = this.state.tracks.filter(t => t.id !== plan.id);
+    this.state.playlists.forEach(p => { p.trackIds = p.trackIds.filter(id => id !== plan.id); delete p.trackAddedAt[plan.id]; });
+    await this.save();
+    return { deleted };
+  }
   async mutate(action) {
     const before = clone(this.state);
     try {

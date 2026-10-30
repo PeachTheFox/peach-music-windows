@@ -2,6 +2,9 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const listen = (channel, callback) => { const handler = (_event, value) => callback(value); ipcRenderer.on(channel, handler); return () => ipcRenderer.removeListener(channel, handler); };
 contextBridge.exposeInMainWorld('peach', {
   getLibrary: () => ipcRenderer.invoke('get-library'),
+  appVersion: () => ipcRenderer.invoke('app-version'),
+  previewDeleteTrack: id => ipcRenderer.invoke('preview-delete-track', id),
+  deleteTrack: token => ipcRenderer.invoke('delete-track', token),
   mutate: action => ipcRenderer.invoke('mutate', action),
   scan: () => ipcRenderer.invoke('scan'),
   importMusic: kind => ipcRenderer.invoke('import', kind),

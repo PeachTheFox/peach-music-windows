@@ -22,10 +22,10 @@ async function serve(request) {
     const url = new URL(request.url);
     let file, mime;
     if (url.hostname === 'app') {
-      const names = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/icons.js': 'icons.js', '/track-drag.js': 'track-drag.js', '/reorder-drag.js': 'reorder-drag.js' };
+      const names = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/icons.js': 'icons.js', '/track-drag.js': 'track-drag.js', '/reorder-drag.js': 'reorder-drag.js', '/queue-state.mjs': 'queue-state.mjs' };
       if (!names[url.pathname]) return new Response('Not found', { status: 404 });
       file = path.join(__dirname, 'renderer', names[url.pathname]);
-      mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(file)];
+      mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' }[path.extname(file)];
     } else if (url.hostname === 'audio') {
       const id = url.pathname.slice(1);
       if (!/^[a-f0-9]{64}$/.test(id)) return new Response('Not found', { status: 404 });
@@ -63,6 +63,9 @@ function registerIPC() {
     return enqueue(() => fn(...args));
   });
   handle('get-library', () => library.snapshot());
+  handle('app-version', () => app.getVersion());
+  handle('preview-delete-track', id => library.previewDeleteTrack(id));
+  handle('delete-track', async token => { try { return await library.deleteTrack(token); } finally { publish(); } });
   handle('mutate', async action => { await library.mutate(action); return publish(); });
   handle('scan', async () => { const report = await library.scan(progress); publish(); return report; });
   handle('import', async (kind, paths) => {

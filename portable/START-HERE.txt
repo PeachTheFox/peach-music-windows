@@ -1,4 +1,4 @@
-PEACH MUSIC 0.3.0
+PEACH MUSIC 0.4.0
 
 Extract the entire archive to a writable folder, then open Peach Music.exe.
 Keep the supporting files and folders next to the executable.
@@ -9,12 +9,18 @@ Click a track cover or title to play the list starting at that track.
 Use Track options > Edit details for titles, artists, albums, and cropped cover images.
 New playlist tracks go to the top. Use the sort menu for manual order, title, artist,
 album, duration, or date added. Returning to Manual order restores your arrangement.
-Drag tracks by their handle in Manual order; a moving row and gap preview the placement.
+Click Reorder inside a playlist to enable its handles; a moving row and gap preview the placement.
 Escape cancels a drag. Click Reorder above Playlists to drag playlist cards and folder
 buttons; click Done when finished. Sidebar dragging can move playlists into folders.
 Folder options support custom covers with crop and zoom, also included in backups.
 Open Queue from the bottom player or full track screen. Drag queue handles to reorder
 without interrupting playback; click a queued track to play from that occurrence.
+Queue order matches shuffle, and toggling shuffle keeps the exact playing occurrence.
+The queue, position and mute state are restored paused after reopening.
+Add/remove playlists shows cover checkmarks; click to add or remove without closing.
+Playing tracks show an equalizer on their cover in lists and the queue.
+Delete from device and library permanently deletes the confirmed copies inside Music.
+Separate originals imported from elsewhere are kept. Library backups contain no audio.
 Click the volume icon to mute/unmute. Search stays pinned at the top of the tab.
 
 Data, Music, Covers and Backups are stored next to the executable.

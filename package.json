@@ -1,12 +1,50 @@
 {
   "name": "peach-music",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A portable, offline music library with device-independent backups",
   "author": "Peach Music",
   "private": true,
   "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/library.test.cjs test/queue-state.test.mjs",
+    "test:ui": "node test/electron-smoke.cjs && node test/electron-updates.cjs && node test/electron-parity.cjs",
+    "build": "electron-builder --win zip --x64",
+    "release:check": "node scripts/publish-windows-release.cjs --check",
+    "release:publish": "node scripts/publish-windows-release.cjs"
+  },
   "dependencies": {
     "adm-zip": "0.6.1",
     "music-metadata": "12.2.3"
+  },
+  "devDependencies": {
+    "electron": "45.0.0",
+    "electron-builder": "26.15.3",
+    "ffmpeg-static": "5.3.0",
+    "playwright": "1.64.1"
+  },
+  "build": {
+    "appId": "app.peach.music",
+    "productName": "Peach Music",
+    "directories": {
+      "output": "build/windows-candidate"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraFiles": [
+      {
+        "from": "portable/START-HERE.txt",
+        "to": "START-HERE.txt"
+      }
+    ],
+    "win": {
+      "target": "zip",
+      "icon": "assets/icon.ico",
+      "signExecutable": false
+    },
+    "artifactName": "Peach-Music-${version}-Windows-x64.${ext}"
   }
 }

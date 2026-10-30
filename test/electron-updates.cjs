@@ -1,0 +1,141 @@
+const { _electron: electron } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { Library } = require('../src/library.cjs');
+const { wave } = require('./fixtures.cjs');
+
+async function main() {
+  const output = path.resolve('test-output/v0.4.0'); await fs.mkdir(output, { recursive: true });
+  const root = await fs.mkdtemp(path.join(output, 'updates-'));
+  const seed = await new Library(root).init();
+  const files = [];
+  for (let i = 0; i < 3; i++) { const file = path.join(root, `Tone ${i}.wav`); await fs.writeFile(file, wave(90, 220 + i * 40)); files.push(file); }
+  await seed.importFiles(files);
+  const [amber, long, dawn] = seed.state.tracks;
+  for (const [t, title] of [[amber, 'Amber'], [long, 'A very long track title '.repeat(16)], [dawn, 'Dawn']]) await seed.mutate({ type: 'track.edit', id: t.id, title, artist: 'Peach Club', album: 'Evening Studies' });
+  for (const name of ['Evenings', 'Mornings']) await seed.mutate({ type: 'folder.create', name });
+  const [evening, morning] = seed.state.folders;
+  for (const [name, folderId] of [['After hours', evening.id], ['Calm', evening.id], ['Uplift', morning.id]]) await seed.mutate({ type: 'playlist.create', name, folderId });
+  const originalPlaylists = seed.state.playlists.map(p => p.id);
+  for (const id of originalPlaylists) await seed.mutate({ type: 'playlist.add', id, trackIds: [amber.id, long.id, dawn.id] });
+  let app, page; const errors = [];
+  const launch = async () => {
+    const env = { ...process.env, PEACH_DATA_DIR: root }; delete env.ELECTRON_RUN_AS_NODE;
+    const executablePath = process.env.PEACH_TEST_EXECUTABLE;
+    app = await electron.launch({ ...(executablePath ? { executablePath } : {}), args: [...(executablePath ? [] : [path.resolve('.')]), '--mute-audio'], env });
+    page = await app.firstWindow(); page.setDefaultTimeout(12000); page.on('pageerror', e => errors.push(e.message));
+    await page.waitForSelector('.track-row');
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 900));
+  };
+  const state = () => page.evaluate(() => window.peach.getLibrary());
+  const audio = () => page.locator('audio').evaluate(el => ({ src: el.src, time: el.currentTime, paused: el.paused }));
+  const pause = async () => { if (!(await audio()).paused) await page.locator('#player [data-action="toggle"]').click(); };
+  const drag = async (item, handle, target, name, cancel = false) => {
+    await handle.scrollIntoViewIfNeeded();
+    const s = await item.boundingBox(), h = await handle.boundingBox(), t = await target.boundingBox();
+    const x = h.x + h.width / 2, y = h.y + h.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x + t.x + t.width * .25 - s.x - s.width / 2, y + t.y + t.height * .25 - s.y - s.height / 2, { steps: 24 });
+    await page.waitForSelector('.reorder-preview');
+    await page.waitForFunction(() => [...document.querySelectorAll('.queue-track,.playlist-card,.folder-pill')].filter(el => !el.classList.contains('reorder-preview')).every(el => !el.getAnimations().some(a => a.playState === 'running')));
+    const gap = await page.locator('.reorder-gap').boundingBox(), preview = await page.locator('.reorder-preview').boundingBox();
+    assert.ok(gap.height >= s.height - 1 && preview.width >= s.width - 1, 'A whole item follows the pointer and makes a full insertion gap');
+    await page.screenshot({ path: path.join(output, `${name}.png`) });
+    if (cancel) await page.keyboard.press('Escape');
+    await page.mouse.up(); await page.waitForSelector('.reorder-preview', { state: 'detached' });
+  };
+  try {
+    await launch();
+    await page.locator(`[data-track="${amber.id}"] .track-art-play`).click();
+    await page.waitForFunction(() => !document.querySelector('audio').paused); await pause();
+    await page.locator(`[data-track="${amber.id}"] [data-action="track-options"]`).click();
+    await page.locator('#modal [data-action="queue-add"]').click();
+    await page.locator('#player [data-action="queue-toggle"]').click();
+    const beforeQueue = await page.locator('.queue-main strong').allTextContents();
+    assert.equal(beforeQueue.length, 4);
+    await page.locator('.queue-main').last().click();
+    await page.waitForFunction(() => document.querySelector('audio').readyState >= 2 && document.querySelector('audio').currentTime > 0); await pause();
+    await page.waitForFunction(() => !document.querySelector('audio').seeking && document.querySelector('audio').paused);
+    await page.evaluate(() => { const el = document.querySelector('#seek'); el.value = '10'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.waitForFunction(() => document.querySelector('audio').currentTime >= 10);
+    const beforeAudio = await audio();
+    await drag(page.locator('.queue-track').last(), page.locator('.queue-reorder-handle').last(), page.locator('.queue-track').first(), '09-queue-drag');
+    assert.deepEqual(await page.locator('.queue-main strong').allTextContents(), [beforeQueue[3], ...beforeQueue.slice(0, 3)]);
+    assert.equal(await page.locator('.queue-track.current').getAttribute('data-queue-index'), '0');
+    assert.deepEqual(await audio(), beforeAudio, 'Moving the current duplicate does not reload, seek or resume audio');
+    await page.locator('.queue-main').nth(1).click();
+    await page.waitForFunction(() => !document.querySelector('audio').paused);
+    assert.equal(await page.locator('#modal').evaluate(el => el.open), false);
+    await pause();
+    await page.locator('.queue-track.current [data-action="queue-remove"]').click();
+    assert.equal((await audio()).paused, true, 'Removing the current paused occurrence stays paused');
+    const queueOrder = await page.locator('.queue-main strong').allTextContents();
+    await drag(page.locator('.queue-track').last(), page.locator('.queue-reorder-handle').last(), page.locator('.queue-track').first(), '10-queue-cancel', true);
+    assert.deepEqual(await page.locator('.queue-main strong').allTextContents(), queueOrder);
+    // Reordering while playing must not restart playback, and Next follows the new order.
+    await page.locator('.queue-main').first().click();
+    await page.waitForFunction(() => document.querySelector('audio').currentTime > .2);
+    const running = await audio();
+    await drag(page.locator('.queue-track').last(), page.locator('.queue-reorder-handle').last(), page.locator('.queue-track').first(), '10b-queue-playing');
+    const continued = await audio();
+    assert.equal(continued.src, running.src); assert.equal(continued.paused, false); assert.ok(continued.time >= running.time);
+    assert.equal(await page.locator('.queue-track.current').getAttribute('data-queue-index'), '1');
+    await page.locator('#player [data-action="next"]').click();
+    assert.equal(await page.locator('.queue-track.current').getAttribute('data-queue-index'), '2');
+    await pause();
+    await page.locator('#queue-panel [data-action="queue-toggle"]').click();
+    // Fixed title/artist/action geometry for short and very long track names.
+    const geometry = [];
+    for (const id of [amber.id, long.id]) {
+      await page.locator('[data-view="tracks"]').click();
+      await page.locator(`[data-track="${id}"] .track-art-play`).click(); await pause();
+      await page.locator('.player-art').click();
+      geometry.push(await page.locator('.now-actions').boundingBox());
+      assert.equal(await page.locator('.now-actions [data-action="queue-toggle"]').count(), 1);
+    }
+    assert.equal(Math.round(geometry[0].y), Math.round(geometry[1].y));
+    await page.waitForFunction(() => !document.querySelector('#content').getAnimations({ subtree: true }).some(a => a.playState === 'running'));
+    await page.screenshot({ path: path.join(output, '11-long-title.png') });
+    await page.locator('[data-view="playlists"]').click();
+    await page.locator('[data-action="arrange-toggle"]').click();
+    const card = id => page.locator(`.playlist-card[data-id="${id}"]`);
+    await drag(card(originalPlaylists[3]), card(originalPlaylists[3]).locator('.playlist-reorder-handle'), card(originalPlaylists[0]), '12-playlists-drag');
+    const reordered = [originalPlaylists[3], ...originalPlaylists.slice(0, 3)];
+    assert.deepEqual((await state()).playlists.map(p => p.id), reordered);
+    await drag(page.locator(`.folder-pill[data-id="${morning.id}"]`), page.locator(`.folder-pill[data-id="${morning.id}"] .folder-reorder-handle`), page.locator(`.folder-pill[data-id="${evening.id}"]`), '13-folders-drag');
+    assert.deepEqual((await state()).folders.map(f => f.id), [morning.id, evening.id]);
+    await page.locator(`[data-action="filter-folder"][data-id="${evening.id}"]`).click();
+    await drag(card(originalPlaylists[2]), card(originalPlaylists[2]).locator('.playlist-reorder-handle'), card(originalPlaylists[1]), '14-filtered-drag');
+    assert.deepEqual((await state()).playlists.map(p => p.id), [originalPlaylists[3], originalPlaylists[0], originalPlaylists[2], originalPlaylists[1]]);
+    assert.equal((await state()).playlists.find(p => p.id === originalPlaylists[2]).folderId, evening.id);
+    await page.locator('[data-action="arrange-toggle"]').click();
+    await app.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, path.resolve('assets/icon.png'));
+    await page.locator('.collection-heading [data-action="change-cover"]').click();
+    await page.waitForSelector('#crop'); await page.locator('#crop-zoom').fill('1.4'); await page.locator('#save-crop').click();
+    await page.waitForFunction(() => !document.querySelector('#crop'));
+    await page.locator('#modal .dialog-close').click();
+    const folderCover = (await state()).folders.find(f => f.id === evening.id).cover;
+    assert.ok(folderCover);
+    for (const selector of ['.collection-heading', `.folder-pill[data-id="${evening.id}"]`, `.tree-folder[data-id="${evening.id}"] .folder-heading`]) assert.equal(await page.locator(`${selector} img`).getAttribute('src'), `peach://cover/${folderCover}`);
+    await page.screenshot({ path: path.join(output, '15-folder-cover.png') });
+    const archive = path.join(root, 'folder-artwork.peachbackup');
+    await app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, archive);
+    await page.locator('#backup-nav').click(); await page.locator('[data-action="export-backup"]').click();
+    await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Backup exported'));
+    const AdmZip = require('adm-zip'), zip = new AdmZip(archive);
+    assert.ok(zip.readFile(`artwork/${folderCover}`));
+    assert.equal(JSON.parse(zip.readAsText('manifest.json')).library.folders.find(f => f.id === evening.id).cover, folderCover);
+    const saved = await state();
+    await app.close(); app = null; await launch();
+    const reopened = await state();
+    assert.deepEqual(reopened.playlists, saved.playlists); assert.deepEqual(reopened.folders, saved.folders);
+    assert.deepEqual(errors, []);
+    console.log('PASS 0.3 additions: queue occurrence drag without playback disruption, direct queue playback, paused removal, Escape cancellation; stable long-title layout; playlist/folder pointer reordering and filtered membership; folder crop/display/export; restart persistence.');
+    console.log(`Test data: ${root}`);
+  } catch (error) {
+    console.error('UI diagnostic:', await page.evaluate(() => ({ toast: document.querySelector('#toast').textContent, audio: { time: document.querySelector('audio').currentTime, duration: document.querySelector('audio').duration, ready: document.querySelector('audio').readyState, paused: document.querySelector('audio').paused }, seek: document.querySelector('#seek')?.outerHTML })));
+    await page.screenshot({ path: path.join(output, 'updates-failure.png') }); throw error;
+  } finally { if (app) await app.close(); }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -37,7 +37,8 @@ function validateLibrary(input) {
   const folders = input.folders.map(f => {
     if (!f || typeof f.id !== 'string' || !/^[\w-]{1,100}$/.test(f.id) || folderIds.has(f.id)) throw new Error('Invalid playlist folder.');
     folderIds.add(f.id);
-    return { id: f.id, name: cleanText(f.name, 200) || 'Untitled folder' };
+    if (f.cover != null && !COVER.test(f.cover)) throw new Error('Invalid folder cover.');
+    return { id: f.id, name: cleanText(f.name, 200) || 'Untitled folder', cover: f.cover || null };
   });
   const playlistIds = new Set();
   const playlists = input.playlists.map(p => {
@@ -196,6 +197,7 @@ class Library {
     try {
       const playlist = () => { const p = this.state.playlists.find(p => p.id === action.id); if (!p) throw new Error('Playlist not found.'); return p; };
       const track = () => { const t = this.state.tracks.find(t => t.id === action.id); if (!t) throw new Error('Track not found.'); return t; };
+      const folder = () => { const f = this.state.folders.find(f => f.id === action.id); if (!f) throw new Error('Folder not found.'); return f; };
       switch (action.type) {
         case 'track.edit': { const t = track(); for (const field of ['title', 'artist', 'album']) if (field in action) t[field] = cleanText(action[field]); break; }
         case 'track.remove': this.state.tracks = this.state.tracks.filter(t => t.id !== action.id); this.state.playlists.forEach(p => { p.trackIds = p.trackIds.filter(id => id !== action.id); }); break;
@@ -208,11 +210,26 @@ class Library {
         case 'playlist.remove': { const p = playlist(); p.trackIds = p.trackIds.filter(id => !action.trackIds.includes(id)); break; }
         case 'playlist.reorderTracks': { const p = playlist(); if (p.trackIds.length !== action.trackIds.length || action.trackIds.some(id => !p.trackIds.includes(id))) throw new Error('The playlist changed. Please try again.'); p.trackIds = [...action.trackIds]; p.sort = 'manual'; break; }
         case 'playlist.move': { const p = playlist(); p.folderId = action.folderId || null; this.state.playlists = this.state.playlists.filter(x => x.id !== p.id); const i = this.state.playlists.findIndex(x => x.id === action.beforeId); this.state.playlists.splice(i < 0 ? this.state.playlists.length : i, 0, p); break; }
-        case 'folder.create': this.state.folders.push({ id: crypto.randomUUID(), name: cleanText(action.name, 200) || 'Untitled folder' }); break;
+        case 'folder.create': this.state.folders.push({ id: crypto.randomUUID(), name: cleanText(action.name, 200) || 'Untitled folder', cover: null }); break;
         case 'folder.edit': { const f = this.state.folders.find(f => f.id === action.id); if (!f) throw new Error('Folder not found.'); f.name = cleanText(action.name, 200) || 'Untitled folder'; break; }
         case 'folder.move': { const f = this.state.folders.find(f => f.id === action.id); if (!f) throw new Error('Folder not found.'); this.state.folders = this.state.folders.filter(x => x.id !== f.id); const i = this.state.folders.findIndex(x => x.id === action.beforeId); this.state.folders.splice(i < 0 ? this.state.folders.length : i, 0, f); break; }
         case 'folder.delete': this.state.folders = this.state.folders.filter(f => f.id !== action.id); this.state.playlists.forEach(p => { if (p.folderId === action.id) p.folderId = null; }); break;
-        case 'cover.set': { const entity = action.entity === 'track' ? track() : playlist(); if (action.cover !== null && (!COVER.test(action.cover) || !await exists(path.join(this.root, 'Data/artwork', action.cover)))) throw new Error('Cover not found.'); entity.cover = action.cover; break; }
+        case 'collection.reorder': {
+          if (!['playlists', 'folders'].includes(action.collection) || !Array.isArray(action.ids)) throw new Error('Invalid collection order.');
+          const entries = this.state[action.collection], byId = new Map(entries.map(e => [e.id, e]));
+          const chosen = new Set(action.ids);
+          if (chosen.size !== action.ids.length || action.ids.some(id => !byId.has(id))) throw new Error('The collection changed. Please try again.');
+          let at = 0;
+          this.state[action.collection] = entries.map(e => chosen.has(e.id) ? byId.get(action.ids[at++]) : e);
+          break;
+        }
+        case 'cover.set': {
+          if (!['track', 'playlist', 'folder'].includes(action.entity)) throw new Error('Unknown artwork target.');
+          const lookup = { track, playlist, folder }[action.entity];
+          const entity = lookup();
+          if (action.cover !== null && (!COVER.test(action.cover) || !await exists(path.join(this.root, 'Data/artwork', action.cover)))) throw new Error('Cover not found.');
+          entity.cover = action.cover; break;
+        }
         case 'settings': for (const key of ['volume', 'repeat', 'shuffle']) if (key in action) this.state.settings[key] = action[key]; break;
         default: throw new Error('Unknown library action.');
       }
@@ -224,8 +241,15 @@ class Library {
     const zip = new AdmZip();
     const manifest = { format: 'peach-music-backup', version: 1, createdAt: new Date().toISOString(), fingerprint: 'sha256-file', library: validateLibrary(this.state) };
     zip.addFile('manifest.json', Buffer.from(JSON.stringify(manifest, null, 2)));
-    const names = new Set([...this.state.tracks, ...this.state.playlists].map(t => t.cover).filter(Boolean));
-    for (const name of names) zip.addFile(`artwork/${name}`, await fs.readFile(path.join(this.root, 'Data/artwork', name)));
+    const names = new Set([...this.state.tracks, ...this.state.playlists, ...this.state.folders].map(t => t.cover).filter(Boolean));
+    let total = Buffer.byteLength(JSON.stringify(manifest, null, 2));
+    if (total > 64 * 1024 * 1024 || names.size > 100000) throw new Error('Backup contents exceed the supported size.');
+    for (const name of names) {
+      const bytes = await fs.readFile(path.join(this.root, 'Data/artwork', name));
+      if (bytes.length > 20 * 1024 * 1024 || (total += bytes.length) > 512 * 1024 * 1024) throw new Error('Backup contents exceed the supported size.');
+      if (digest(bytes) !== name.split('.')[0]) throw new Error('A cover image is damaged.');
+      zip.addFile(`artwork/${name}`, bytes);
+    }
     const bytes = zip.toBuffer();
     const temp = destination + `.${crypto.randomUUID()}.tmp`;
     await fs.writeFile(temp, bytes);
@@ -249,7 +273,7 @@ class Library {
     if (manifest.format !== 'peach-music-backup' || manifest.version !== 1 || manifest.fingerprint !== 'sha256-file') throw new Error('Unsupported Peach backup format.');
     const library = validateLibrary(manifest.library);
     const covers = new Map();
-    for (const name of new Set([...library.tracks, ...library.playlists].map(t => t.cover).filter(Boolean))) {
+    for (const name of new Set([...library.tracks, ...library.playlists, ...library.folders].map(t => t.cover).filter(Boolean))) {
       const bytes = zip.readFile(`artwork/${name}`);
       if (!bytes || digest(bytes) !== name.split('.')[0]) throw new Error('A cover image is missing or damaged.');
       covers.set(name, bytes);

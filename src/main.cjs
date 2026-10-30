@@ -22,7 +22,7 @@ async function serve(request) {
     const url = new URL(request.url);
     let file, mime;
     if (url.hostname === 'app') {
-      const names = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/icons.js': 'icons.js', '/track-drag.js': 'track-drag.js' };
+      const names = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/icons.js': 'icons.js', '/track-drag.js': 'track-drag.js', '/reorder-drag.js': 'reorder-drag.js' };
       if (!names[url.pathname]) return new Response('Not found', { status: 404 });
       file = path.join(__dirname, 'renderer', names[url.pathname]);
       mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(file)];
@@ -87,7 +87,7 @@ function registerIPC() {
     return scaled.toDataURL();
   });
   handle('save-cover', async (entity, id, dataURL) => {
-    if (!['track', 'playlist'].includes(entity) || typeof dataURL !== 'string' || dataURL.length > 12 * 1024 * 1024 || !dataURL.startsWith('data:image/png;base64,')) throw new Error('Invalid cover image.');
+    if (!['track', 'playlist', 'folder'].includes(entity) || typeof dataURL !== 'string' || dataURL.length > 12 * 1024 * 1024 || !dataURL.startsWith('data:image/png;base64,')) throw new Error('Invalid cover image.');
     const img = nativeImage.createFromDataURL(dataURL);
     if (img.isEmpty()) throw new Error('Invalid cover image.');
     const name = await library.storeCover(img.resize({ width: 800, height: 800 }).toPNG(), 'png');

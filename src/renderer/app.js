@@ -1,12 +1,15 @@
 import { icon } from './icons.js';
 import { installTrackDrag } from './track-drag.js';
+import { installReorderDrag } from './reorder-drag.js';
 
 const $ = selector => document.querySelector(selector);
 const api = window.peach;
 const audio = $('#audio');
 let library, view = 'tracks', playlistId = null, folderFilter = null, query = '', sort = 'newest';
 let selected = new Set(), collapsed = new Set(), queue = [], queueIndex = -1, currentId = null, queueOpen = false;
-let trackDragging = false;
+let trackDragging = false, collectionDragging = false, queueDragging = false, arranging = false;
+let queueDragSnapshot;
+const dragging = () => trackDragging || collectionDragging || queueDragging;
 let working = false, toastTimer, progressTimer, dragItem = null, restorePreview = null;
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const time = seconds => Number.isFinite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : '0:00';
@@ -30,7 +33,7 @@ async function run(fn, busy = false) {
 async function mutate(action) { library = await api.mutate(action); return library; }
 function navigate(next, id = null) {
   view = next; playlistId = id; selected.clear(); query = ''; $('#search').value = '';
-  if (next === 'now') queueOpen = false;
+  arranging = false;
   render(); $('#main').scrollTop = 0;
 }
 function visibleTracks() {
@@ -50,8 +53,8 @@ function visibleTracks() {
   return tracks;
 }
 function renderTree() {
-  const item = p => `<div class="tree-playlist ${view === 'playlist' && playlistId === p.id ? 'active' : ''}" draggable="true" data-drag="playlist" data-id="${p.id}" data-folder="${p.folderId || ''}"><button class="tree-link" data-action="open-playlist" data-id="${p.id}">${p.id === 'favorites' ? `<span class="tree-heart">${icon('heart')}</span>` : cover(p, 'tiny', 'playlist')}<span>${escape(p.name)}</span><small>${p.trackIds.length}</small></button>${iconButton('playlist-options', 'Playlist options', 'more', `data-id="${p.id}"`)}</div>`;
-  $('#playlist-tree').innerHTML = `<div class="tree-root" data-drop-root="true">${library.playlists.filter(p => !p.folderId).map(item).join('')}<div class="root-drop">Drop here to move out of a folder</div></div>${library.folders.map(f => `<section class="tree-folder" data-folder="${f.id}" data-drag="folder" data-id="${f.id}" draggable="true"><div class="folder-heading"><button class="folder-label" data-action="toggle-folder" data-id="${f.id}">${icon(collapsed.has(f.id) ? 'arrow' : 'down')}${icon('folder')}<span>${escape(f.name)}</span></button>${iconButton('folder-options', 'Folder options', 'more', `data-id="${f.id}"`)}</div>${collapsed.has(f.id) ? '' : `<div class="folder-children">${library.playlists.filter(p => p.folderId === f.id).map(item).join('') || '<span class="folder-empty">Drop playlists here</span>'}</div>`}</section>`).join('')}`;
+  const item = p => `<div class="tree-playlist ${view === 'playlist' && playlistId === p.id ? 'active' : ''}" draggable="true" data-drag="playlist" data-id="${p.id}" data-folder="${p.folderId || ''}"><button class="tree-link" data-action="open-playlist" data-id="${p.id}">${cover(p, 'tiny', p.id === 'favorites' ? 'heart' : 'playlist')}<span>${escape(p.name)}</span><small>${p.trackIds.length}</small></button>${iconButton('playlist-options', 'Playlist options', 'more', `data-id="${p.id}"`)}</div>`;
+  $('#playlist-tree').innerHTML = `<div class="tree-root" data-drop-root="true">${library.playlists.filter(p => !p.folderId).map(item).join('')}<div class="root-drop">Drop here to move out of a folder</div></div>${library.folders.map(f => `<section class="tree-folder" data-folder="${f.id}" data-drag="folder" data-id="${f.id}" draggable="true"><div class="folder-heading"><button class="folder-label" data-action="toggle-folder" data-id="${f.id}">${icon(collapsed.has(f.id) ? 'arrow' : 'down')}${cover(f, 'tiny folder-thumbnail', 'folder')}<span>${escape(f.name)}</span></button>${iconButton('folder-options', 'Folder options', 'more', `data-id="${f.id}"`)}</div>${collapsed.has(f.id) ? '' : `<div class="folder-children">${library.playlists.filter(p => p.folderId === f.id).map(item).join('') || '<span class="folder-empty">Drop playlists here</span>'}</div>`}</section>`).join('')}`;
   for (const nav of document.querySelectorAll('[data-view]')) nav.classList.toggle('active', view === nav.dataset.view || (view === 'playlist' && nav.dataset.view === 'playlists'));
 }
 function summary(tracks) { const minutes = Math.round(tracks.reduce((n, t) => n + t.duration, 0) / 60); return `${tracks.length} track${tracks.length === 1 ? '' : 's'}${minutes ? ` · ${minutes >= 60 ? `${Math.floor(minutes / 60)} hr ` : ''}${minutes % 60} min` : ''}`; }
@@ -77,21 +80,26 @@ function trackRow(t, i, manual) {
 }
 function emptyState(title, text, action = '') { return `<div class="empty-state"><div class="empty-icon">${icon('disc')}</div><h2>${title}</h2><p>${text}</p>${action}</div>`; }
 function renderPlaylists() {
+  if (collectionDragging) return;
+  const folder = library.folders.find(f => f.id === folderFilter);
+  if (!folder) folderFilter = null;
   const lists = library.playlists.filter(p => (!folderFilter || p.folderId === folderFilter) && (!query || p.name.toLowerCase().includes(query.toLowerCase())));
-  $('#content').innerHTML = `<div class="page-heading"><div><h1>Your playlists</h1></div>${button('new-playlist', 'New playlist', 'plus', 'primary')}</div><div class="folder-pills"><button data-action="filter-folder" class="${!folderFilter ? 'active' : ''}">All playlists <span>${library.playlists.length}</span></button>${library.folders.map(f => `<button data-action="filter-folder" data-id="${f.id}" class="${folderFilter === f.id ? 'active' : ''}">${icon('folder')}${escape(f.name)}</button>`).join('')}${iconButton('new-folder', 'Create folder', 'folderPlus')}</div><div class="playlist-grid">${lists.map(p => `<article class="playlist-card" draggable="true" data-drag="playlist" data-id="${p.id}" data-folder="${p.folderId || ''}"><button class="card-art" data-action="open-playlist" data-id="${p.id}">${cover(p, 'card-cover', p.id === 'favorites' ? 'heart' : 'playlist')}<span class="card-play">${icon('arrow')}</span></button><div class="card-meta"><div><button data-action="open-playlist" data-id="${p.id}" class="card-title">${escape(p.name)}</button><span>${p.trackIds.length} tracks</span></div>${iconButton('playlist-options', 'Playlist options', 'more', `data-id="${p.id}"`)}</div></article>`).join('')}<button class="new-card" data-action="new-playlist">${icon('plus')}<strong>New playlist</strong></button></div>`;
+  const heading = folder ? `<div class="collection-heading"><button class="cover-edit" data-action="change-cover" data-entity="folder" data-id="${folder.id}" aria-label="Change folder cover">${cover(folder, 'folder-heading-cover', 'folder')}<span>${icon('image')} Change cover</span></button><div><h1>${escape(folder.name)}</h1><p class="subtitle">${lists.length} playlists</p></div>${iconButton('folder-options', 'Folder options', 'more', `data-id="${folder.id}"`)}</div>` : '<div><h1>Your playlists</h1></div>';
+  $('#content').innerHTML = `<div class="page-heading">${heading}<div class="heading-actions">${button('arrange-toggle', arranging ? 'Done' : 'Reorder', arranging ? 'check' : 'grip', `secondary ${arranging ? 'enabled' : ''}`, `aria-pressed="${arranging}"`)}${button('new-playlist', 'New playlist', 'plus', 'primary')}</div></div><div class="folder-pills"><button data-action="filter-folder" class="${!folderFilter ? 'active' : ''}">All playlists <span>${library.playlists.length}</span></button>${library.folders.map(f => `<div class="folder-pill ${folderFilter === f.id ? 'active' : ''}" data-collection-item="folder" data-id="${f.id}" data-folder="${f.id}"><button data-action="filter-folder" data-id="${f.id}">${cover(f, 'tiny', 'folder')}<span>${escape(f.name)}</span></button>${arranging ? iconButton('drag-only', `Reorder ${f.name}`, 'grip', '', 'folder-reorder-handle') : ''}</div>`).join('')}${iconButton('new-folder', 'Create folder', 'folderPlus')}</div><div class="playlist-grid">${lists.map(p => `<article class="playlist-card" data-collection-item="playlist" data-id="${p.id}" data-folder="${p.folderId || ''}"><button class="card-art" data-action="open-playlist" data-id="${p.id}">${cover(p, 'card-cover', p.id === 'favorites' ? 'heart' : 'playlist')}<span class="card-play">${icon('arrow')}</span></button><div class="card-meta"><div><button data-action="open-playlist" data-id="${p.id}" class="card-title">${escape(p.name)}</button><span>${p.trackIds.length} tracks</span></div>${arranging ? iconButton('drag-only', `Reorder ${p.name}`, 'grip', '', 'playlist-reorder-handle') : iconButton('playlist-options', 'Playlist options', 'more', `data-id="${p.id}"`)}</div></article>`).join('')}<button class="new-card" data-action="new-playlist">${icon('plus')}<strong>New playlist</strong></button></div>`;
 }
+
 function renderBackup() {
-  $('#content').innerHTML = `<div class="page-heading"><div><h1>Backup & restore</h1></div></div><div class="backup-cards"><article class="feature-card"><div class="feature-icon">${icon('upload')}</div><h2>Export library</h2><p>Save playlists, favorites, folders, track edits, covers, and track order in one portable backup.</p>${button('export-backup', 'Export backup', 'upload', 'primary')}<small>Your audio files are copied separately.</small></article><article class="feature-card"><div class="feature-icon secondary-color">${icon('download')}</div><h2>Restore library</h2><p>Restore a backup from another device. We’ll show you what’s missing and offer to save your current library first.</p>${button('preview-backup', 'Choose a backup', 'download', 'secondary')}<small>Restoring replaces the current library organization.</small></article></div><div class="info-panel"><h3>Transfer a library</h3><div class="steps"><div><b>01</b><p>Export a backup on your source device.</p></div><div><b>02</b><p>Copy the same audio files to the destination and import them.</p></div><div><b>03</b><p>Restore the backup on the destination.</p></div></div><p class="muted">Files are matched by their contents, so different folder locations or filenames are fine. Missing tracks stay in your playlists and reconnect when imported later. The Android app is a future release.</p></div>${button('open-backups', 'Open local backups', 'folder', 'text-button')}`;
+  $('#content').innerHTML = `<div class="page-heading"><div><h1>Backup & restore</h1></div></div><div class="backup-cards"><article class="feature-card"><div class="feature-icon">${icon('upload')}</div><h2>Export library</h2><p>Save playlists, favorites, folders, track edits, covers, and track order in one portable backup.</p>${button('export-backup', 'Export backup', 'upload', 'primary')}<small>Your audio files are copied separately.</small></article><article class="feature-card"><div class="feature-icon secondary-color">${icon('download')}</div><h2>Restore library</h2><p>Restore a backup from another device. We’ll show you what’s missing and offer to save your current library first.</p>${button('preview-backup', 'Choose a backup', 'download', 'secondary')}<small>Restoring replaces the current library organization.</small></article></div><div class="info-panel"><h3>Transfer a library</h3><div class="steps"><div><b>01</b><p>Export a backup on your source device.</p></div><div><b>02</b><p>Copy the same audio files to the destination and import them.</p></div><div><b>03</b><p>Restore the backup on the destination.</p></div></div><p class="muted">Files are matched by their contents, so different folder locations or filenames are fine. Missing tracks stay in your playlists and reconnect when imported later. Windows and Android backups include folder covers, playlist order, Favorites and track edits.</p></div>${button('open-backups', 'Open local backups', 'folder', 'text-button')}`;
 }
 function renderTools() {
-  $('#content').innerHTML = `<div class="page-heading"><div><h1>Library settings</h1></div></div><div class="settings-stack"><article class="settings-card"><div>${icon('music')}<h3>Import music</h3><p>Import copies of audio files or an entire folder. Originals stay where they are.</p></div><div>${button('import', 'Import files', 'plus', 'primary')}${button('import-folder', 'Import folder', 'folder', 'secondary')}</div></article><article class="settings-card"><div>${icon('folder')}<h3>Your portable folders</h3><p>Drop audio into Music. Put a matching image in Covers (Song.mp3 → Song.jpg), or a cover.jpg alongside an album’s files. New files are detected automatically.</p><code>${escape(library.root)}</code></div><div>${button('open-music', 'Music folder', 'folder', 'secondary')}${button('open-covers', 'Covers folder', 'image', 'secondary')}${button('scan', 'Scan folders', 'scan', 'secondary')}</div></article><article class="settings-card"><div>${icon('edit')}<h3>Metadata & covers</h3><p>Titles, artists, albums, and custom covers are saved in the library, leaving audio files untouched. Export a backup to carry those edits to another device.</p></div>${button('go-backup', 'Backup & restore', 'backup', 'secondary')}</article><article class="settings-card"><div>${icon('disc')}<h3>System tray & shortcuts</h3><p>Closing the window keeps playback running in the system tray. Double-click the Peach icon to return, or use its menu to quit.</p><p>Space: play / pause · Ctrl K: search · Ctrl → / ←: next / previous</p></div>${button('quit', 'Quit Peach Music', null, 'secondary')}</article></div><p class="list-footnote">Peach Music · 0.2.0</p>`;
+  $('#content').innerHTML = `<div class="page-heading"><div><h1>Library settings</h1></div></div><div class="settings-stack"><article class="settings-card"><div>${icon('music')}<h3>Import music</h3><p>Import copies of audio files or an entire folder. Originals stay where they are.</p></div><div>${button('import', 'Import files', 'plus', 'primary')}${button('import-folder', 'Import folder', 'folder', 'secondary')}</div></article><article class="settings-card"><div>${icon('folder')}<h3>Your portable folders</h3><p>Drop audio into Music. Put a matching image in Covers (Song.mp3 → Song.jpg), or a cover.jpg alongside an album’s files. New files are detected automatically.</p><code>${escape(library.root)}</code></div><div>${button('open-music', 'Music folder', 'folder', 'secondary')}${button('open-covers', 'Covers folder', 'image', 'secondary')}${button('scan', 'Scan folders', 'scan', 'secondary')}</div></article><article class="settings-card"><div>${icon('edit')}<h3>Metadata & covers</h3><p>Titles, artists, albums, and custom covers are saved in the library, leaving audio files untouched. Export a backup to carry those edits to another device.</p></div>${button('go-backup', 'Backup & restore', 'backup', 'secondary')}</article><article class="settings-card"><div>${icon('disc')}<h3>System tray & shortcuts</h3><p>Closing the window keeps playback running in the system tray. Double-click the Peach icon to return, or use its menu to quit.</p><p>Space: play / pause · Ctrl K: search · Ctrl → / ←: next / previous</p></div>${button('quit', 'Quit Peach Music', null, 'secondary')}</article></div><p class="list-footnote">Peach Music · 0.3.0</p>`;
 }
 function renderNow() {
   const t = track(currentId);
-  $('#content').innerHTML = t ? `<div class="now-top">${button('back-tracks', 'Back to library', 'back', 'text-button')}<span class="eyebrow">NOW PLAYING</span>${iconButton('track-options', 'Track options', 'more', `data-id="${t.id}"`)}</div><div class="now-playing"><div class="now-art">${cover(t, 'now-cover')}</div><div class="now-details"><h1>${escape(t.title)}</h1><h2>${escape(t.artist || 'Unknown artist')}</h2><p>${escape(t.album || '')}</p><div class="now-actions">${button('favorite', favorite(t.id) ? 'Liked' : 'Like track', 'heart', `secondary ${favorite(t.id) ? 'liked' : ''}`, `data-id="${t.id}"`)}${button('add-track', 'Add to playlist', 'plus', 'secondary', `data-id="${t.id}"`)}</div>${button('track-details', 'Edit details & cover', 'edit', 'text-button', `data-id="${t.id}"`)}</div></div>` : emptyState('Nothing playing', 'Play a track from your library to see it here.', button('back-tracks', 'Browse tracks', 'music', 'primary'));
+  $('#content').innerHTML = t ? `<div class="now-top">${button('back-tracks', 'Back to library', 'back', 'text-button')}<span class="eyebrow">NOW PLAYING</span>${iconButton('track-options', 'Track options', 'more', `data-id="${t.id}"`)}</div><div class="now-playing"><div class="now-art">${cover(t, 'now-cover')}</div><div class="now-details"><h1>${escape(t.title)}</h1><h2>${escape(t.artist || 'Unknown artist')}</h2><p>${escape(t.album || '')}</p><div class="now-actions">${button('favorite', favorite(t.id) ? 'Liked' : 'Like track', 'heart', `secondary ${favorite(t.id) ? 'liked' : ''}`, `data-id="${t.id}"`)}${button('add-track', 'Add to playlist', 'plus', 'secondary', `data-id="${t.id}"`)}${button('queue-toggle', 'Queue', 'queue', 'secondary')}</div>${button('track-details', 'Edit details & cover', 'edit', 'text-button', `data-id="${t.id}"`)}</div></div>` : emptyState('Nothing playing', 'Play a track from your library to see it here.', button('back-tracks', 'Browse tracks', 'music', 'primary'));
 }
 function render() {
-  if (!library || trackDragging) return;
+  if (!library || dragging()) return;
   if (view === 'playlist' && !playlist(playlistId)) { view = 'playlists'; playlistId = null; }
   $('#breadcrumb').textContent = ({ tracks: 'Tracks', playlists: 'Playlists', playlist: playlist(playlistId)?.name, backup: 'Backup & restore', tools: 'Library settings', now: 'Now playing' })[view];
   $('.topbar').hidden = $('#search-label').hidden = !['tracks', 'playlist', 'playlists'].includes(view);
@@ -107,7 +115,7 @@ function render() {
 function renderPlayer() {
   if (!library) return;
   const t = track(currentId), settings = library.settings;
-  $('#player').innerHTML = `<div class="player-track"><button class="player-art" data-action="now" aria-label="Open now playing">${cover(t, 'player-cover')}</button><div><button class="player-title" data-action="now">${escape(t?.title || 'Nothing playing')}</button><span>${escape(t ? t.artist || 'Unknown artist' : '')}</span></div>${t ? iconButton('favorite', favorite(t.id) ? 'Unlike track' : 'Like track', 'heart', `data-id="${t.id}"`, favorite(t.id) ? 'liked' : '') : ''}</div><div class="player-center"><div class="playback-buttons">${iconButton('shuffle', settings.shuffle ? 'Shuffle on' : 'Shuffle off', 'shuffle', '', settings.shuffle ? 'enabled' : '')}${iconButton('previous', 'Previous track', 'prev')}${iconButton('toggle', audio.paused ? 'Play' : 'Pause', audio.paused ? 'play' : 'pause', '', 'main-play')}${iconButton('next', 'Next track', 'next')}<button class="icon-button ${settings.repeat !== 'off' ? 'enabled' : ''}" data-action="repeat" aria-label="Repeat: ${settings.repeat}" title="Repeat: ${settings.repeat}">${icon('repeat')}${settings.repeat === 'one' ? '<b class="repeat-one">1</b>' : ''}</button></div><div class="seek-row"><span id="elapsed">${time(audio.currentTime)}</span><input type="range" id="seek" min="0" max="${Number.isFinite(audio.duration) ? audio.duration : 1}" step="0.1" value="${audio.currentTime || 0}" aria-label="Seek" ${!t ? 'disabled' : ''}><span id="duration">${time(Number.isFinite(audio.duration) ? audio.duration : t?.duration || 0)}</span></div></div><div class="player-right">${view !== 'now' ? iconButton('queue-toggle', 'Playback queue', 'queue', '', queueOpen ? 'enabled' : '') : ''}${iconButton('mute', audio.muted ? 'Unmute' : 'Mute', audio.muted ? 'muted' : 'volume', `aria-pressed="${audio.muted}"`, 'volume-toggle')}<input id="volume" type="range" min="0" max="1" step="0.01" value="${settings.volume}" aria-label="Volume" title="Volume"></div>`;
+  $('#player').innerHTML = `<div class="player-track"><button class="player-art" data-action="now" aria-label="Open now playing">${cover(t, 'player-cover')}</button><div><button class="player-title" data-action="now">${escape(t?.title || 'Nothing playing')}</button><span>${escape(t ? t.artist || 'Unknown artist' : '')}</span></div>${t ? iconButton('favorite', favorite(t.id) ? 'Unlike track' : 'Like track', 'heart', `data-id="${t.id}"`, favorite(t.id) ? 'liked' : '') : ''}</div><div class="player-center"><div class="playback-buttons">${iconButton('shuffle', settings.shuffle ? 'Shuffle on' : 'Shuffle off', 'shuffle', '', settings.shuffle ? 'enabled' : '')}${iconButton('previous', 'Previous track', 'prev')}${iconButton('toggle', audio.paused ? 'Play' : 'Pause', audio.paused ? 'play' : 'pause', '', 'main-play')}${iconButton('next', 'Next track', 'next')}<button class="icon-button ${settings.repeat !== 'off' ? 'enabled' : ''}" data-action="repeat" aria-label="Repeat: ${settings.repeat}" title="Repeat: ${settings.repeat}">${icon('repeat')}${settings.repeat === 'one' ? '<b class="repeat-one">1</b>' : ''}</button></div><div class="seek-row"><span id="elapsed">${time(audio.currentTime)}</span><input type="range" id="seek" min="0" max="${Number.isFinite(audio.duration) ? audio.duration : 1}" step="0.1" value="${audio.currentTime || 0}" aria-label="Seek" ${!t ? 'disabled' : ''}><span id="duration">${time(Number.isFinite(audio.duration) ? audio.duration : t?.duration || 0)}</span></div></div><div class="player-right">${iconButton('queue-toggle', 'Playback queue', 'queue', '', queueOpen ? 'enabled' : '')}${iconButton('mute', audio.muted ? 'Unmute' : 'Mute', audio.muted ? 'muted' : 'volume', `aria-pressed="${audio.muted}"`, 'volume-toggle')}<input id="volume" type="range" min="0" max="1" step="0.01" value="${settings.volume}" aria-label="Volume" title="Volume"></div>`;
   updateProgress();
 }
 function updateProgress() {
@@ -120,7 +128,7 @@ function updateProgress() {
   $('#volume').style.setProperty('--fill', `${audio.volume * 100}%`);
 }
 function randomize(ids) { const result = [...ids]; for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [result[i], result[j]] = [result[j], result[i]]; } return result; }
-async function playAt(index) {
+async function playAt(index, shouldPlay = true) {
   if (index < 0 || index >= queue.length) return;
   const t = track(queue[index]);
   if (!t?.available) { toast('This audio file is missing. Import an exact copy to reconnect it.', true); return; }
@@ -129,7 +137,7 @@ async function playAt(index) {
   if (changed || !audio.src) { audio.src = `peach://audio/${t.id}`; audio.load(); } else audio.currentTime = 0;
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album, artwork: t.cover ? [{ src: `peach://cover/${t.cover}` }] : [] });
   render();
-  try { await audio.play(); } catch { toast('This track could not be played. Check that its audio codec is supported.', true); }
+  if (shouldPlay) try { await audio.play(); } catch { toast('This track could not be played. Check that its audio codec is supported.', true); }
 }
 async function startTracks(ids, chosen) {
   const playable = ids.filter(id => track(id)?.available);
@@ -160,9 +168,10 @@ function addQueue(ids) {
   queue.push(...available); renderQueue(); toast(`Added ${available.length} track${available.length === 1 ? '' : 's'} to the queue.`);
 }
 function renderQueue() {
-  const panel = $('#queue-panel'); panel.hidden = !queueOpen || view === 'now';
+  if (queueDragging) return;
+  const panel = $('#queue-panel'); panel.hidden = !queueOpen;
   if (panel.hidden) return;
-  panel.innerHTML = `<div class="drawer-heading"><div><h2>Play queue</h2></div>${iconButton('queue-toggle', 'Close queue', 'close')}</div><div class="queue-meta"><span>${queue.length} tracks</span>${button('queue-clear', 'Clear upcoming', null, 'text-button')}</div><div class="queue-list">${queue.map((id, i) => { const t = track(id); return t ? `<div class="queue-track ${i === queueIndex ? 'current' : ''}" data-queue-index="${i}"><button class="queue-main" data-action="queue-play" data-index="${i}">${cover(t, 'tiny')}<span><strong>${escape(t.title)}</strong><small>${i === queueIndex ? 'Now playing' : escape(t.artist || 'Unknown artist')}</small></span></button><div>${iconButton('queue-up', 'Move up in queue', 'up', `data-index="${i}"`)}${iconButton('queue-remove', 'Remove from queue', 'close', `data-index="${i}"`)}</div></div>` : ''; }).join('') || '<p class="muted queue-empty">Start a track, or add songs with Track options → Add to queue.</p>'}</div>`;
+  panel.innerHTML = `<div class="drawer-heading"><div><h2>Play queue</h2></div>${iconButton('queue-toggle', 'Close queue', 'close')}</div><div class="queue-meta"><span>${queue.length} tracks</span>${button('queue-clear', 'Clear upcoming', null, 'text-button')}</div><div class="queue-list">${queue.map((id, i) => { const t = track(id); return t ? `<div class="queue-track ${i === queueIndex ? 'current' : ''}" data-queue-index="${i}"><button class="queue-main" data-action="queue-play" data-index="${i}">${cover(t, 'queue-cover')}<span><strong>${escape(t.title)}</strong><small>${i === queueIndex ? 'Now playing' : escape(t.artist || 'Unknown artist')}</small></span></button><div>${iconButton('drag-only', `Reorder ${t.title}`, 'grip', '', 'queue-reorder-handle')}${iconButton('queue-remove', 'Remove from queue', 'close', `data-index="${i}"`)}</div></div>` : ''; }).join('') || '<p class="muted queue-empty">Start a track, or add songs with Track options → Add to queue.</p>'}</div>`;
 }
 function modal(html, className = '') {
   const dialog = $('#modal'); dialog.className = className; dialog.innerHTML = `<button class="dialog-close icon-button" data-action="close-modal" aria-label="Close dialog">${icon('close')}</button>${html}`;
@@ -175,7 +184,7 @@ function nameDialog(kind, id = null) {
   $('#name-form input').focus();
 }
 function addToPlaylist(ids) {
-  modal(`<h2>Add to playlist</h2><p class="muted">${ids.length} track${ids.length === 1 ? '' : 's'} selected</p><div class="choice-list">${library.playlists.map(p => `<button class="playlist-choice" data-choice="${p.id}">${cover(p, 'tiny', p.id === 'favorites' ? 'heart' : 'playlist')}<span>${escape(p.name)}<small>${p.folderId ? escape(library.folders.find(f => f.id === p.folderId)?.name) + ' · ' : ''}${p.trackIds.length} tracks</small></span>${icon('plus')}</button>`).join('')}</div>${button('new-playlist', 'New playlist', 'plus', 'text-button')}`);
+  modal(`<h2>Add to playlist</h2><p class="muted">${ids.length} track${ids.length === 1 ? '' : 's'} selected</p><div class="choice-list">${library.playlists.map(p => `<button class="playlist-choice" data-choice="${p.id}">${cover(p, 'choice-cover', p.id === 'favorites' ? 'heart' : 'playlist')}<span>${escape(p.name)}<small>${p.folderId ? escape(library.folders.find(f => f.id === p.folderId)?.name) + ' · ' : ''}${p.trackIds.length} tracks</small></span>${icon('plus')}</button>`).join('')}</div>${button('new-playlist', 'New playlist', 'plus', 'text-button')}`);
   for (const el of document.querySelectorAll('[data-choice]')) el.addEventListener('click', () => run(async () => { await mutate({ type: 'playlist.add', id: el.dataset.choice, trackIds: ids }); closeModal(); toast('Added to playlist.'); }));
 }
 function trackDetails(id) {
@@ -188,8 +197,13 @@ function trackOptions(id) {
 }
 function playlistOptions(id) {
   const p = playlist(id); if (!p) return;
-  modal(`<div class="menu-identity">${cover(p, 'edit-cover', p.id === 'favorites' ? 'heart' : 'playlist')}<div><h2>${escape(p.name)}</h2><p class="muted">${p.trackIds.length} tracks</p></div></div><div class="action-menu">${button('rename-playlist', 'Edit name & folder', 'edit', '', `data-id="${id}"`)}${button('change-cover', 'Choose & crop cover', 'image', '', `data-id="${id}" data-entity="playlist"`)}${p.cover ? button('remove-cover', 'Remove cover', 'close', '', `data-id="${id}" data-entity="playlist"`) : ''}${button('playlist-up', 'Move playlist up', 'up', '', `data-id="${id}"`)}${button('playlist-down', 'Move playlist down', 'down', '', `data-id="${id}"`)}${p.id !== 'favorites' ? button('delete-playlist', 'Delete playlist', 'trash', 'danger-text', `data-id="${id}"`) : '<p class="form-note">The Favorites playlist is connected to track likes.</p>'}</div>`);
+  modal(`<div class="menu-identity">${cover(p, 'edit-cover', p.id === 'favorites' ? 'heart' : 'playlist')}<div><h2>${escape(p.name)}</h2><p class="muted">${p.trackIds.length} tracks</p></div></div><div class="action-menu">${button('rename-playlist', 'Edit name & folder', 'edit', '', `data-id="${id}"`)}${button('change-cover', 'Choose & crop cover', 'image', '', `data-id="${id}" data-entity="playlist"`)}${p.cover ? button('remove-cover', 'Remove cover', 'close', '', `data-id="${id}" data-entity="playlist"`) : ''}${button('arrange-playlists', 'Reorder playlists', 'grip')}${p.id !== 'favorites' ? button('delete-playlist', 'Delete playlist', 'trash', 'danger-text', `data-id="${id}"`) : '<p class="form-note">The Favorites playlist is connected to track likes.</p>'}</div>`);
 }
+function folderOptions(id) {
+  const f = library.folders.find(f => f.id === id); if (!f) return;
+  modal(`<div class="menu-identity">${cover(f, 'edit-cover', 'folder')}<div><h2>${escape(f.name)}</h2></div></div><div class="action-menu">${button('rename-folder', 'Rename folder', 'edit', '', `data-id="${id}"`)}${button('change-cover', 'Choose & crop cover', 'image', '', `data-id="${id}" data-entity="folder"`)}${f.cover ? button('remove-cover', 'Remove cover', 'close', '', `data-id="${id}" data-entity="folder"`) : ''}${button('arrange-playlists', 'Reorder folders and playlists', 'grip')}${button('delete-folder', 'Delete folder', 'trash', 'danger-text', `data-id="${id}"`)}</div>`);
+}
+function coverOptions(entity, id) { if (entity === 'track') trackDetails(id); else if (entity === 'folder') folderOptions(id); else playlistOptions(id); }
 function confirmDialog(title, message, action) { modal(`<h2>${escape(title)}</h2><p class="muted">${escape(message)}</p><div class="dialog-actions">${button('close-modal', 'Cancel', null, 'secondary')}<button id="confirm-action" class="primary">Confirm</button></div>`); $('#confirm-action').onclick = () => run(async () => { await action(); closeModal(); }); }
 async function chooseCover(entity, id) {
   const data = await api.pickCover(); if (!data) return;
@@ -208,7 +222,7 @@ async function chooseCover(entity, id) {
   canvas.onpointerdown = event => { pointer = { x: event.clientX, y: event.clientY }; canvas.setPointerCapture(event.pointerId); };
   canvas.onpointermove = event => { if (!pointer) return; const factor = 640 / canvas.getBoundingClientRect().width; dx += (event.clientX - pointer.x) * factor; dy += (event.clientY - pointer.y) * factor; pointer = { x: event.clientX, y: event.clientY }; draw(); };
   canvas.onpointerup = canvas.onpointercancel = () => { pointer = null; };
-  $('#save-crop').onclick = () => run(async () => { if (!img.complete || !img.naturalWidth) throw new Error('Wait for the image to load.'); await api.saveCover(entity, id, canvas.toDataURL('image/png')); entity === 'track' ? trackDetails(id) : playlistOptions(id); toast('Cover saved.'); });
+  $('#save-crop').onclick = () => run(async () => { if (!img.complete || !img.naturalWidth) throw new Error('Wait for the image to load.'); await api.saveCover(entity, id, canvas.toDataURL('image/png')); coverOptions(entity, id); toast('Cover saved.'); });
 }
 function showRestorePreview(p) {
   restorePreview = p;
@@ -225,14 +239,16 @@ document.addEventListener('click', event => {
   const { action, id, entity, index } = el.dataset;
   run(async () => {
     switch (action) {
-      case 'open-playlist': navigate('playlist', id); break;
+      case 'open-playlist': if (!arranging) navigate('playlist', id); break;
       case 'new-playlist': nameDialog('playlist'); break;
       case 'new-folder': nameDialog('folder'); break;
       case 'toggle-folder': collapsed.has(id) ? collapsed.delete(id) : collapsed.add(id); renderTree(); break;
       case 'filter-folder': folderFilter = id || null; renderPlaylists(); break;
+      case 'arrange-toggle': arranging = !arranging; query = ''; $('#search').value = ''; renderPlaylists(); break;
+      case 'arrange-playlists': closeModal(); folderFilter = null; navigate('playlists'); arranging = true; renderPlaylists(); break;
       case 'playlist-options': playlistOptions(id); break;
       case 'rename-playlist': nameDialog('playlist', id); break;
-      case 'folder-options': { const f = library.folders.find(f => f.id === id); modal(`<h2>${escape(f.name)}</h2><div class="action-menu">${button('rename-folder', 'Rename folder', 'edit', '', `data-id="${id}"`)}${button('folder-up', 'Move folder up', 'up', '', `data-id="${id}"`)}${button('folder-down', 'Move folder down', 'down', '', `data-id="${id}"`)}${button('delete-folder', 'Delete folder', 'trash', 'danger-text', `data-id="${id}"`)}</div>`); break; }
+      case 'folder-options': folderOptions(id); break;
       case 'rename-folder': nameDialog('folder', id); break;
       case 'folder-up': case 'folder-down': { const list = [...library.folders], at = list.findIndex(f => f.id === id), down = action === 'folder-down'; if ((down && at === list.length - 1) || (!down && at === 0)) break; await mutate({ type: 'folder.move', id, beforeId: list[at + (down ? 2 : -1)]?.id }); closeModal(); break; }
       case 'delete-folder': confirmDialog('Delete this folder?', 'Its playlists will move back to the top level.', () => mutate({ type: 'folder.delete', id })); break;
@@ -253,7 +269,7 @@ document.addEventListener('click', event => {
       case 'remove-from-playlist': await mutate({ type: 'playlist.remove', id: playlistId, trackIds: [id] }); closeModal(); break;
       case 'remove-track': confirmDialog('Remove track from the library?', 'This also removes it from all playlists. The audio file stays in the Music folder; import it explicitly to add it again.', () => mutate({ type: 'track.remove', id })); break;
       case 'change-cover': await chooseCover(entity, id); break;
-      case 'remove-cover': await mutate({ type: 'cover.set', id, entity, cover: null }); entity === 'track' ? trackDetails(id) : playlistOptions(id); break;
+      case 'remove-cover': await mutate({ type: 'cover.set', id, entity, cover: null }); coverOptions(entity, id); break;
       case 'close-modal': closeModal(); break;
       case 'import': await run(async () => importReport(await api.importMusic('files')), true); break;
       case 'import-folder': await run(async () => importReport(await api.importMusic('folder')), true); break;
@@ -278,7 +294,17 @@ document.addEventListener('click', event => {
       case 'queue-next': if (!track(id)?.available) { toast('Import the missing audio file first.'); break; } queue.splice(queueIndex + 1, 0, id); renderQueue(); closeModal(); toast('Added to play next.'); break;
       case 'queue-play': await playAt(Number(index)); break;
       case 'queue-clear': queue = queueIndex >= 0 ? queue.slice(0, queueIndex + 1) : []; renderQueue(); break;
-      case 'queue-remove': { const at = Number(index); queue.splice(at, 1); if (at < queueIndex) queueIndex--; else if (at === queueIndex) { queueIndex--; } renderQueue(); break; }
+      case 'queue-remove': {
+        const at = Number(index); if (at < 0 || at >= queue.length) break;
+        const wasCurrent = at === queueIndex, wasPlaying = !audio.paused;
+        queue.splice(at, 1);
+        if (at < queueIndex) queueIndex--;
+        else if (wasCurrent) {
+          if (queue.length) { await playAt(Math.min(at, queue.length - 1), wasPlaying); }
+          else { audio.pause(); audio.removeAttribute('src'); audio.load(); queueIndex = -1; currentId = null; render(); }
+        }
+        renderQueue(); break;
+      }
       case 'queue-up': { const at = Number(index); if (at > 0) { [queue[at], queue[at - 1]] = [queue[at - 1], queue[at]]; if (queueIndex === at) queueIndex--; else if (queueIndex === at - 1) queueIndex++; } renderQueue(); break; }
       case 'quit': await api.windowAction('quit'); break;
     }
@@ -315,7 +341,7 @@ document.addEventListener('keydown', event => {
   if (event.ctrlKey && event.key === 'ArrowRight') { event.preventDefault(); run(() => next()); }
   if (event.ctrlKey && event.key === 'ArrowLeft') { event.preventDefault(); run(previous); }
 });
-$('#search').oninput = event => { query = event.target.value; selected.clear(); view === 'playlists' ? renderPlaylists() : renderTracks(); };
+$('#search').oninput = event => { query = event.target.value; if (query) arranging = false; selected.clear(); view === 'playlists' ? renderPlaylists() : renderTracks(); };
 for (const el of document.querySelectorAll('[data-window]')) el.onclick = () => run(() => api.windowAction(el.dataset.window));
 for (const el of document.querySelectorAll('[data-view]')) el.onclick = () => navigate(el.dataset.view);
 $('[data-view="tracks"]').innerHTML = `${icon('tracks')}<span>Tracks</span>`;
@@ -381,4 +407,26 @@ run(async () => { library = await api.getLibrary(); audio.volume = library.setti
 installTrackDrag({
   onActive: active => { trackDragging = active; if (!active) render(); },
   onDrop: trackIds => run(() => mutate({ type: 'playlist.reorderTracks', id: playlistId, trackIds }))
+});
+
+
+installReorderDrag({
+  handleSelector: '.queue-reorder-handle', itemSelector: '.queue-track', key: 'data-queue-index', scrollSelector: '.queue-list',
+  onActive: active => { queueDragging = active; if (active) queueDragSnapshot = [...queue]; else render(); },
+  onDrop: order => {
+    if (queue.length !== queueDragSnapshot.length || queue.some((id, i) => id !== queueDragSnapshot[i])) throw new Error('The queue changed. Drag the track again.');
+    const positions = order.map(Number);
+    if (positions.length !== queue.length || new Set(positions).size !== queue.length || positions.some(i => !Number.isInteger(i) || i < 0 || i >= queue.length)) throw new Error('Invalid queue order.');
+    const current = queueIndex;
+    queue = positions.map(i => queue[i]); queueIndex = positions.indexOf(current);
+    // Do not reload or seek the audio element: even a duplicate of the current track is a separate occurrence.
+  },
+  onError: error => toast(errorMessage(error), true)
+});
+for (const kind of ['playlist', 'folder']) installReorderDrag({
+  handleSelector: `.${kind}-reorder-handle`, itemSelector: `[data-collection-item="${kind}"]`, key: 'data-id', layout: 'grid',
+  tailSelector: kind === 'playlist' ? '.new-card' : '[data-action="new-folder"]', scrollSelector: '#main',
+  onActive: active => { collectionDragging = active; if (!active) render(); },
+  onDrop: ids => mutate({ type: 'collection.reorder', collection: `${kind}s`, ids }),
+  onError: error => toast(errorMessage(error), true)
 });

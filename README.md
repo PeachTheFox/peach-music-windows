@@ -1,8 +1,8 @@
-# Peach Music for Windows 0.2.0
+# Peach Music for Windows 0.3.0
 
-Download the original portable Windows x64 ZIP from the [GitHub Release](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.2.0). Extract all files into a writable folder and open Peach Music.exe.
+Download the original portable Windows x64 ZIP from the [GitHub Release](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.3.0). Extract all files into a writable folder and open Peach Music.exe.
 
-[Release notes](docs/WINDOWS-0.2.0.md) · [Version record](release/0.2.0/release.json) · [SHA-256](release/0.2.0/SHA256.txt)
+[Release notes](docs/WINDOWS-0.3.0.md) · [Version record](release/0.3.0/release.json) · [SHA-256](release/0.3.0/SHA256.txt)
 
 This tag contains the app-owned runtime source, artwork, runtime package.json and startup instructions recovered from the original ZIP/app.asar. The original development lockfile, build configuration and tests for this version were not retained. Use main or v0.4.0 for the complete buildable project.
 

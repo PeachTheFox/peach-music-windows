@@ -1,4 +1,4 @@
-PEACH MUSIC 0.2.0
+PEACH MUSIC 0.3.0
 
 Extract the entire archive to a writable folder, then open Peach Music.exe.
 Keep the supporting files and folders next to the executable.
@@ -10,7 +10,11 @@ Use Track options > Edit details for titles, artists, albums, and cropped cover 
 New playlist tracks go to the top. Use the sort menu for manual order, title, artist,
 album, duration, or date added. Returning to Manual order restores your arrangement.
 Drag tracks by their handle in Manual order; a moving row and gap preview the placement.
-Escape cancels a drag. Drag playlists to reorder or move them into folders.
+Escape cancels a drag. Click Reorder above Playlists to drag playlist cards and folder
+buttons; click Done when finished. Sidebar dragging can move playlists into folders.
+Folder options support custom covers with crop and zoom, also included in backups.
+Open Queue from the bottom player or full track screen. Drag queue handles to reorder
+without interrupting playback; click a queued track to play from that occurrence.
 Click the volume icon to mute/unmute. Search stays pinned at the top of the tab.
 
 Data, Music, Covers and Backups are stored next to the executable.
@@ -22,5 +26,7 @@ Restore replaces the library, offers a safety backup, and keeps missing track en
 Import exact copies of the audio on the destination to reconnect missing tracks.
 Original audio files are never retagged. Edits live in the library and travel in backups.
 
-Moving to a newer app build: quit Peach Music, keep your Data, Music, Covers and Backups
-folders, and replace the application files. Export a backup before upgrading.
+Moving to this build: export a backup, then quit Peach Music through the tray menu.
+Extract this archive into your existing app folder, replacing application files while
+keeping your Data, Music, Covers and Backups folders. No music re-import is needed.
+Use Windows 0.3.0 or later for Android backup transfers that include folder covers.

@@ -1,6 +1,6 @@
 {
   "name": "peach-music",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A portable, offline music library with device-independent backups",
   "author": "Peach Music",
   "private": true,

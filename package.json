@@ -1,0 +1,12 @@
+{
+  "name": "peach-music",
+  "version": "0.1.0",
+  "description": "A portable, offline music library with device-independent backups",
+  "author": "Peach Music",
+  "private": true,
+  "main": "src/main.cjs",
+  "dependencies": {
+    "adm-zip": "0.6.1",
+    "music-metadata": "12.2.3"
+  }
+}

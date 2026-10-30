@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' peach: data:; media-src peach:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Peach Music</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="titlebar"><span class="window-brand">PEACH MUSIC</span><span class="window-caption">A little space for your sound.</span><div class="window-controls"><button data-window="minimize" aria-label="Minimize">−</button><button data-window="maximize" aria-label="Maximize">□</button><button data-window="close" aria-label="Close to system tray">×</button></div></header>
+  <aside id="sidebar">
+    <a class="brand" href="#tracks"><span class="brand-icon">p<span>♪</span></span><span>peach<span class="brand-dot">.</span></span></a>
+    <div class="library-caption">YOUR OWN ROTATION</div>
+    <nav class="main-nav"><button data-view="tracks"></button><button data-view="playlists"></button></nav>
+    <div class="sidebar-heading"><span>YOUR PLAYLISTS</span><div><button id="new-folder" class="icon-button" title="New folder" aria-label="New folder"></button><button id="new-playlist" class="icon-button" title="New playlist" aria-label="New playlist"></button></div></div>
+    <div id="playlist-tree"></div>
+    <div class="sidebar-bottom"><div class="offline-label"><i></i> ALL YOURS. ALWAYS OFFLINE.</div><button id="backup-nav"></button><button id="library-tools"></button></div>
+  </aside>
+  <main id="main"><div class="topbar"><div class="breadcrumbs">Your library <span>/</span> <strong id="breadcrumb">Tracks</strong></div><label class="search" id="search-label"><span id="search-icon"></span><input id="search" placeholder="Search your music" autocomplete="off" aria-label="Search your music"><kbd>Ctrl K</kbd></label></div><section id="content"></section></main>
+  <aside id="queue-panel" hidden></aside>
+  <footer id="player"></footer>
+  <audio id="audio" preload="metadata"></audio>
+  <dialog id="modal"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <div id="progress" role="status" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

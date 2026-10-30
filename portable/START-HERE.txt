@@ -1,0 +1,21 @@
+PEACH MUSIC 0.1
+
+Extract the entire archive to a writable folder, then open Peach Music.exe.
+Keep the supporting files and folders next to the executable.
+
+Add music with Import music, or copy audio into the Music folder and click Scan folders.
+MP3, WAV, FLAC, M4A, AAC, OGG and OPUS can be imported. Playback depends on the codec.
+Use Edit details for track titles, artists, albums, and cropped cover images.
+Drag playlist tracks by their handle to reorder them. Drag playlists to reorder or move into folders.
+
+Data, Music, Covers and Backups are stored next to the executable.
+Closing the window keeps music playing in the tray. Use the tray menu > Quit to exit.
+
+Backups: Open Backup & restore. Export creates a .peachbackup ZIP archive containing
+library metadata, ordering, favorites and cover images. Audio is copied separately.
+Restore replaces the library, offers a safety backup, and keeps missing track entries.
+Import exact copies of the audio on the destination to reconnect missing tracks.
+Original audio files are never retagged. Edits live in the library and travel in backups.
+
+Moving to a newer app build: quit Peach Music, keep your Data, Music, Covers and Backups
+folders, and replace the application files. Export a backup before upgrading.

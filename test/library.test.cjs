@@ -75,6 +75,39 @@ test('PC → second device → PC round trip preserves covers, edits, favorites,
   assert.deepEqual(source.state, destination.state);
 });
 
+test('ignore missing restores only files present at confirmation and prunes playlist membership', async t => {
+  const { source, files, dir } = await fixture(t);
+  const [a, b, c] = source.state.tracks.map(track => track.id);
+  await source.mutate({ type: 'playlist.create', name: 'Restore order' });
+  const playlistId = source.state.playlists.at(-1).id;
+  await source.mutate({ type: 'playlist.add', id: playlistId, trackIds: [a, b, c] });
+  await source.mutate({ type: 'playlist.reorderTracks', id: playlistId, trackIds: [c, b, a] });
+  await source.mutate({ type: 'playlist.add', id: 'favorites', trackIds: [a, b] });
+  const backup = path.join(dir, 'filter.peachbackup');
+  await source.exportBackup(backup);
+
+  const destination = await new Library(path.join(dir, 'destination')).init();
+  await destination.importFiles([files[0], files[1]]);
+  const preview = await destination.previewBackup(backup);
+  assert.deepEqual(preview.missing.map(track => track.id), [c]);
+  await fs.unlink(destination.fileFor(b));
+  await fs.copyFile(files[2], path.join(destination.root, 'Music', 'renamed.wav'));
+  const restored = await destination.restoreBackup(preview.token, true, true);
+
+  assert.equal(restored.ignored, 1);
+  assert.deepEqual(restored.library.tracks.map(track => [track.id, track.available]), [[a, true], [c, true]]);
+  const playlist = restored.library.playlists.find(item => item.id === playlistId);
+  assert.deepEqual(playlist.trackIds, [c, a]);
+  assert.deepEqual(Object.keys(playlist.trackAddedAt).sort(), [a, c].sort());
+  assert.deepEqual(restored.library.playlists.find(item => item.id === 'favorites').trackIds, [a]);
+  const safety = JSON.parse(new AdmZip(restored.safetyPath).readAsText('manifest.json'));
+  assert.deepEqual(safety.library.tracks.map(track => track.id), [a, b]);
+  await fs.copyFile(files[1], path.join(destination.root, 'Music', 'returned.wav'));
+  await destination.scan();
+  assert.ok(destination.state.tracks.some(track => track.id === b));
+  assert.ok(destination.state.playlists.every(item => !item.trackIds.includes(b)));
+});
+
 test('restore replaces organization without deleting audio or re-adding excluded known files on scan', async t => {
   const { source, dir } = await fixture(t);
   const backup = path.join(dir, 'subset.peachbackup'), removed = source.state.tracks[2].id;

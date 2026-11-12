@@ -330,22 +330,53 @@ class Library {
     this.pendingRestore = { token, library, covers };
     return { token, createdAt: manifest.createdAt, tracks: library.tracks.length, playlists: library.playlists.length, folders: library.folders.length, missing };
   }
-  async restoreBackup(token, safetyBackup = true) {
+  async restoreBackup(token, safetyBackup = true, ignoreMissing = false) {
     if (!this.pendingRestore || token !== this.pendingRestore.token) throw new Error('Please select the backup again.');
+    const { library, covers } = this.pendingRestore;
+    let restored = clone(library);
+    let index = this.index;
+    let ignored = 0;
+    if (ignoreMissing) {
+      const wanted = new Set(restored.tracks.map(track => track.id));
+      const available = new Set();
+      index = Object.fromEntries(Object.entries(this.index).map(([file, entry]) => [file, { ...entry, available: false }]));
+      for (const file of await walk(path.join(this.root, 'Music'))) {
+        if (!AUDIO.has(path.extname(file).toLowerCase())) continue;
+        const relative = path.relative(this.root, file);
+        const stat = await fs.stat(file);
+        const id = await fingerprint(file);
+        if (wanted.has(id)) available.add(id);
+        if (wanted.has(id) || Object.hasOwn(index, relative)) {
+          index[relative] = { id, size: stat.size, mtimeMs: stat.mtimeMs, available: true };
+        }
+      }
+      restored.tracks = restored.tracks.filter(track => available.has(track.id));
+      ignored = library.tracks.length - restored.tracks.length;
+      for (const [file, entry] of Object.entries(index)) {
+        if (wanted.has(entry.id) && !available.has(entry.id)) delete index[file];
+      }
+      for (const playlist of restored.playlists) {
+        playlist.trackIds = playlist.trackIds.filter(id => available.has(id));
+      }
+      // Validation also trims each playlist's trackAddedAt map to its retained members.
+      restored = validateLibrary(restored);
+    }
     let safetyPath = null;
     if (safetyBackup) {
       safetyPath = path.join(this.root, 'Backups', `Before-restore-${new Date().toISOString().replace(/[:.]/g, '-')}.peachbackup`);
       await this.exportBackup(safetyPath);
     }
-    const { library, covers } = this.pendingRestore;
-    for (const [name, bytes] of covers) await fs.writeFile(path.join(this.root, 'Data/artwork', name), bytes);
+    const restoredCovers = new Set([...restored.tracks, ...restored.playlists, ...restored.folders].map(item => item.cover).filter(Boolean));
+    for (const name of restoredCovers) await fs.writeFile(path.join(this.root, 'Data/artwork', name), covers.get(name));
     const previous = this.state;
-    this.state = clone(library);
+    const previousIndex = this.index;
+    this.state = restored;
+    this.index = index;
     // Volume is device-specific. All library organization and portable preferences are replaced.
     this.state.settings.volume = previous.settings.volume;
-    try { await this.save(); } catch (err) { this.state = previous; throw err; }
+    try { await this.save(); } catch (err) { this.state = previous; this.index = previousIndex; throw err; }
     this.pendingRestore = null;
-    return { library: this.snapshot(), safetyPath };
+    return { library: this.snapshot(), safetyPath, ignored };
   }
 }
 module.exports = { Library, fingerprint, validateLibrary, fresh, AUDIO, COVER };

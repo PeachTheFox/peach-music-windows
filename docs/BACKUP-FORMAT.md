@@ -62,8 +62,7 @@ Favorites is an ordinary playlist with the stable identity `favorites`; heart st
 2. Scan/revalidate local audio inventory and match tracks by full-file SHA-256 only. Do not match by filename, title, or artist. Do not let imported metadata overwrite backup metadata when relinking.
 3. Preview incoming track/playlist/folder counts and the full missing-audio list.
 4. Offer a local safety backup of the current library, enabled by default. If requested and backup writing fails, abort replacement.
-5. Persist the incoming library as a replacement while keeping device audio files. Missing tracks are real records with their original IDs; retain all references and artwork.
-6. Importing an exact copy later reconnects its record without changing its user metadata or playlist position.
+5. Persist the incoming library as a replacement while keeping device audio files. **Show as missing** retains missing track records and references, allowing identical audio to reconnect later. **Ignore missing files** checks local music folders at confirmation and omits unmatched tracks and their playlist references. Keep playlist and folder metadata and the order of retained tracks.
 
 Never embed platform-local paths in the portable library. The desktop keeps the mapping from relative audio paths to hashes in `Data/files.json`. Android uses persisted Storage Access Framework URIs in a separate local inventory.
 

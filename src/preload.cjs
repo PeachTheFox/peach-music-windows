@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('peach', {
   saveCover: (entity, id, data) => ipcRenderer.invoke('save-cover', entity, id, data),
   exportBackup: () => ipcRenderer.invoke('export-backup'),
   previewBackup: () => ipcRenderer.invoke('preview-backup'),
-  restoreBackup: (token, safety) => ipcRenderer.invoke('restore-backup', token, safety),
+  restoreBackup: (token, safety, ignoreMissing) => ipcRenderer.invoke('restore-backup', token, safety, ignoreMissing),
   openFolder: folder => ipcRenderer.invoke('open-folder', folder),
   windowAction: action => ipcRenderer.invoke('window-action', action),
   onLibrary: callback => listen('library-changed', callback),

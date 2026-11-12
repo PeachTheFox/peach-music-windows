@@ -100,3 +100,7 @@ dialog{border:1px solid #574050;background:#241d27;color:var(--text);border-radi
 .deletion-files{max-height:170px;overflow:auto;margin:18px 0;padding-left:22px;font-size:12px;overflow-wrap:anywhere;color:#bca7c3}
 .now-actions{min-height:88px;align-content:start}
 @media(prefers-reduced-motion:reduce){.equalizer i{animation:none!important}*,*::before,*::after{scroll-behavior:auto!important}}
+
+.restore-options{margin:18px 0 0;padding:0 14px 14px;border:1px solid #574050;border-radius:8px}
+.restore-options legend{padding:0 5px;color:var(--text);font-size:12px}
+.restore-options .checkbox-label{margin-top:12px}

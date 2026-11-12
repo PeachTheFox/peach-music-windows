@@ -2,7 +2,7 @@
 
 ## Run the portable app
 
-1. Download `Peach-Music-0.4.0-Windows-x64.zip` from [the latest Windows release](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.4.0) and extract it into a writable folder.
+1. Download `Peach-Music-0.5.0-Windows-x64.zip` from [the latest Windows release](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.5.0) and extract it into a writable folder.
 2. Open **Peach Music.exe**. Keep all the supporting application files together.
 3. Choose **Import music**, import a folder from **Library settings**, drag files into the window, or drop files directly into the app's **Music** folder.
 
@@ -44,9 +44,9 @@ To move a library to another device:
 
 1. Export a backup on the source device.
 2. Copy the exact same audio files to the destination and import them.
-3. Restore the backup on the destination. Review the missing-file list and leave the safety-backup checkbox enabled to preserve the existing organization first.
+3. Restore the backup on the destination. Choose **Show as missing** to retain entries for later reconnection, or **Ignore missing files** to omit tracks without matching audio. Use the optional safety backup to preserve the existing organization first.
 
-Restore **replaces** the organization. It keeps audio on disk. Missing tracks stay visible in playlists and reconnect when identical audio is later imported. Files are identified with SHA-256 of their complete contents, so renaming or moving a file is fine. Retagging, transcoding, or downloading a different copy changes its identity. Duplicate identical files represent one library track.
+Restore **replaces** the organization. It keeps audio on disk. Tracks kept with **Show as missing** reconnect when identical audio is later imported. Files are identified with SHA-256 of their complete contents, so renaming or moving a file is fine. Retagging, transcoding, or downloading a different copy changes its identity. Duplicate identical files represent one library track.
 
 The same format works in either direction between Windows and Android; see [backup format](BACKUP-FORMAT.md). Compatibility tests cover both directions, including an archive exported through the Android release app and restored using the Windows library code. Volume stays local to each device. Repeat/shuffle preferences travel with the backup. The active playback queue, its exact shuffled order, current occurrence, position and mute state are saved locally in Data/runtime and reopen paused. They are not part of library backups.
 

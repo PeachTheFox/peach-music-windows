@@ -2,7 +2,11 @@
 
 A portable, offline music player for Windows 11 x64, with a dark peach/pink interface, editable library metadata and backups shared with [Peach Music for Android](https://github.com/PeachTheFox/peach-music-android).
 
-**[Download Windows 0.4.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.4.0)** · [All releases](https://github.com/PeachTheFox/peach-music-windows/releases) · [User guide](docs/WINDOWS.md) · [Build from source](docs/DEVELOPMENT.md)
+**[Download Windows 0.5.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.5.0)** · [All releases](https://github.com/PeachTheFox/peach-music-windows/releases) · [User guide](docs/WINDOWS.md) · [Build from source](docs/DEVELOPMENT.md)
+
+## New in 0.5.0
+
+When restoring a backup, choose **Show as missing** to keep entries or **Ignore missing files** to omit unmatched tracks from the library and playlists.
 
 ## Features
 
@@ -20,7 +24,7 @@ No account, streaming service or network connection is required to use the app. 
 
 ## Download and start
 
-1. Open [Windows 0.4.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.4.0) and download **Peach-Music-0.4.0-Windows-x64.zip** under Assets.
+1. Open [Windows 0.5.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.5.0) and download **Peach-Music-0.5.0-Windows-x64.zip** under Assets.
 2. Extract the entire ZIP into a writable folder. Open **Peach Music.exe**, keeping its supporting files together.
 3. Choose **Import music**, import a folder in **Library settings**, drag files into the app, or copy audio into its **Music** folder and scan.
 
@@ -34,7 +38,7 @@ Closing the window leaves playback running in the tray. Use the tray menu's **Qu
 
 ## Backups between Windows and Android
 
-Export a `.peachbackup`, transfer the exact same audio files separately, and restore on the other device. Tracks match by SHA-256 of their complete audio-file contents, so paths and names may differ. Backup restore replaces library organization after validation and offers a safety copy first. Missing audio remains listed and can reconnect later.
+Export a `.peachbackup`, transfer the exact same audio files separately, and restore on the other device. Tracks match by SHA-256 of their complete audio-file contents, so paths and names may differ. Backup restore replaces library organization after validation and offers a safety copy first. Tracks kept with **Show as missing** can reconnect later.
 
 Backups contain metadata and covers, never music. They cannot recover deleted audio. The active queue, resume position and local device paths stay on their own device. Use Windows 0.3.0 or newer for folder covers; Windows 0.4.0 supports the current shared library format. See the [user guide](docs/WINDOWS.md) and [backup specification](docs/BACKUP-FORMAT.md).
 
@@ -42,6 +46,7 @@ Backups contain metadata and covers, never music. They cannot recover deleted au
 
 | Version | Main change |
 | --- | --- |
+| [0.5.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.5.0) | Choose how to handle missing files on restore |
 | [0.4.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.4.0) | Shuffled queue/session restore, membership toggles, indicators, animations and audio deletion |
 | [0.3.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.3.0) | Draggable queue/collections, folder covers and player layout improvements |
 | [0.2.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.2.0) | Playlist/navigation fixes, mute, sticky search, sorting and smooth track dragging |

@@ -105,7 +105,7 @@ function registerIPC() {
     if (result.canceled) return null;
     const preview = await library.previewBackup(result.filePaths[0]); publish(); return preview;
   });
-  handle('restore-backup', async (token, safety) => { const result = await library.restoreBackup(token, safety !== false); publish(); return result; });
+  handle('restore-backup', async (token, safety, ignoreMissing) => { const result = await library.restoreBackup(token, safety !== false, ignoreMissing === true); publish(); return result; });
   handle('open-folder', async folder => { if (!['Music', 'Covers', 'Backups', 'Data', ''].includes(folder)) throw new Error('Unknown folder.'); const err = await shell.openPath(path.join(root, folder)); if (err) throw new Error(err); });
   handle('window-action', action => { if (action === 'minimize') win.minimize(); else if (action === 'maximize') win.isMaximized() ? win.unmaximize() : win.maximize(); else if (action === 'close') win.hide(); else if (action === 'quit') { quitting = true; app.quit(); } });
 }

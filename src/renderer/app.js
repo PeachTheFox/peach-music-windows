@@ -68,7 +68,7 @@ function navigate(next, id = null) {
   arranging = false; manualArranging = false;
   render(); $('#main').scrollTop = 0; animateIn($('#content'), next === 'now' ? 'up' : 'down');
 }
-function visibleTracks() {
+function visibleTracks(searchQuery = query) {
   const p = view === 'playlist' ? playlist(playlistId) : null;
   let tracks = p ? p.trackIds.map(track).filter(Boolean) : [...library.tracks];
   const order = p ? p.sort : sort;
@@ -81,8 +81,12 @@ function visibleTracks() {
     duration: (a, b) => a.duration - b.duration
   }[order];
   if (compare) tracks.sort(compare);
-  if (query) tracks = tracks.filter(t => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(query.toLowerCase()));
+  if (searchQuery) tracks = tracks.filter(t => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(searchQuery.toLowerCase()));
   return tracks;
+}
+function playTrackFromView(id) {
+  const tracks = visibleTracks(view === 'playlist' ? '' : query);
+  return startTracks(tracks.map(track => track.id), id);
 }
 function renderTree() {
   const item = p => `<div class="tree-playlist ${view === 'playlist' && playlistId === p.id ? 'active' : ''}" draggable="true" data-drag="playlist" data-id="${p.id}" data-folder="${p.folderId || ''}"><button class="tree-link" data-action="open-playlist" data-id="${p.id}">${cover(p, 'tiny', p.id === 'favorites' ? 'heart' : 'playlist')}<span>${escape(p.name)}</span><small>${p.trackIds.length}</small></button>${iconButton('playlist-options', 'Playlist options', 'more', `data-id="${p.id}"`)}</div>`;
@@ -327,7 +331,7 @@ document.addEventListener('click', event => {
       case 'delete-folder': confirmDialog('Delete this folder?', 'Its playlists will move back to the top level.', () => mutate({ type: 'folder.delete', id })); break;
       case 'delete-playlist': confirmDialog('Delete this playlist?', 'The tracks will remain in your music library.', () => mutate({ type: 'playlist.delete', id })); break;
       case 'playlist-up': case 'playlist-down': { const p = playlist(id), siblings = library.playlists.filter(x => x.folderId === p.folderId), at = siblings.findIndex(x => x.id === id), down = action === 'playlist-down'; if ((down && at === siblings.length - 1) || (!down && at === 0)) break; await mutate({ type: 'playlist.move', id, folderId: p.folderId, beforeId: siblings[at + (down ? 2 : -1)]?.id }); closeModal(); break; }
-      case 'play-track': await startTracks(visibleTracks().map(t => t.id), id); break;
+      case 'play-track': await playTrackFromView(id); break;
       case 'play-all': await startTracks(visibleTracks().map(t => t.id)); break;
       case 'shuffle-all': await mutate({ type: 'settings', shuffle: true }); await startTracks(visibleTracks().map(t => t.id)); break;
       case 'tracks-arrange': manualArranging = !manualArranging; query = ''; $('#search').value = ''; if (manualArranging) await mutate({ type: 'playlist.sort', id: playlistId, sort: 'manual' }); renderTracks(); break;
@@ -404,7 +408,7 @@ document.addEventListener('input', event => {
   if (event.target.id === 'volume') { audio.volume = Number(event.target.value); if (audio.volume > 0 && audio.muted) { audio.muted = false; const mute = $('[data-action="mute"]'); mute.innerHTML = icon('volume'); mute.setAttribute('aria-label', 'Mute'); mute.setAttribute('title', 'Mute'); mute.setAttribute('aria-pressed', 'false'); } updateProgress(); }
   if (event.target.id === 'seek' && Number.isFinite(audio.duration)) { audio.currentTime = Number(event.target.value); updateProgress(); }
 });
-document.addEventListener('dblclick', event => { const row = event.target.closest('[data-track]'); if (row && !event.target.closest('button,input')) run(() => startTracks(visibleTracks().map(t => t.id), row.dataset.track)); });
+document.addEventListener('dblclick', event => { const row = event.target.closest('[data-track]'); if (row && !event.target.closest('button,input')) run(() => playTrackFromView(row.dataset.track)); });
 document.addEventListener('contextmenu', event => { const row = event.target.closest('[data-track]'); if (row) { event.preventDefault(); trackOptions(row.dataset.track); } });
 document.addEventListener('keydown', event => {
   if (event.ctrlKey && event.key.toLowerCase() === 'k') { event.preventDefault(); if ($('#search-label').hidden) navigate('tracks'); $('#search').focus(); return; }

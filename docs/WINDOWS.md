@@ -2,7 +2,7 @@
 
 ## Run the portable app
 
-1. Download `Peach-Music-0.5.0-Windows-x64.zip` from [the latest Windows release](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.5.0) and extract it into a writable folder.
+1. Download `Peach-Music-0.6.0-Windows-x64.zip` from [the latest Windows release](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.6.0) and extract it into a writable folder.
 2. Open **Peach Music.exe**. Keep all the supporting application files together.
 3. Choose **Import music**, import a folder from **Library settings**, drag files into the window, or drop files directly into the app's **Music** folder.
 
@@ -68,3 +68,7 @@ All data lives beside the executable:
 Library writes use a temporary file and rename. Malformed library files stop startup with a recovery message instead of silently resetting your library. Malformed backups are rejected before replacement. Referenced cover bytes are verified against their hashes. The backup import has a 512 MB archive/uncompressed limit and a 20 MB limit per image.
 
 To upgrade, export a backup, quit the app through its tray menu, then replace the application files while keeping `Music`, `Covers`, `Data`, and `Backups`.
+
+## Playlist search
+
+When you search inside a playlist and play a matching track, playback starts there and continues through the full playlist. The search still filters what you see. Search in Tracks still queues the matching tracks.

@@ -1,3 +1,6 @@
+# Windows 0.6.0 verification
+
+All 19 unit tests passed. The packaged executable passed the playlist search regression using generated audio. Clicking or double-clicking a filtered track started playback at that track in the full playlist, and Tracks search still queued its matches. A synthetic library opened in 0.5.0 retained the same tracks and playlists after opening it in 0.6.0.
 # Windows 0.5.0 verification
 
 All 19 unit and integration tests passed. The restore regression covers changes to matching audio after preview, retained track order, Favorites, safety backup and later scanning as a new track. Both missing-file choices passed in the final packaged Windows executable with synthetic audio.

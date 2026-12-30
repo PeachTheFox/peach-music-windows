@@ -7,13 +7,13 @@
 <p align="center">Bring your player and library along in one folder. No installer or account required.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/PeachTheFox/peach-music-windows/releases/download/v0.5.0/Peach-Music-0.5.0-Windows-x64.zip">Download 0.5.0 · ZIP · 153.40 MB</a></strong><br>
+  <strong><a href="https://github.com/PeachTheFox/peach-music-windows/releases/download/v0.6.0/Peach-Music-0.6.0-Windows-x64.zip">Download 0.6.0 · ZIP · 153.49 MB</a></strong><br>
   Windows 11 x64 · Unsigned portable build
 </p>
 
 <p align="center">
   <a href="docs/WINDOWS.md">User guide</a> ·
-  <a href="https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.5.0">Release notes and checksums</a> ·
+  <a href="https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.6.0">Release notes and checksums</a> ·
   <a href="docs/DEVELOPMENT.md">Build from source</a> ·
   <a href="https://github.com/PeachTheFox/peach-music-android">Get Peach for Android</a>
 </p>
@@ -53,6 +53,7 @@ See the [backup format](docs/BACKUP-FORMAT.md) for compatibility details.
 
 | Version | Main change |
 | --- | --- |
+| [0.6.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.6.0) | Start the full playlist from a search result |
 | [0.5.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.5.0) | Choose how to handle missing files on restore |
 | [0.4.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.4.0) | Shuffled queue/session restore, membership toggles, indicators, animations and audio deletion |
 | [0.3.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.3.0) | Draggable queue/collections, folder covers and player layout improvements |

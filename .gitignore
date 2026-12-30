@@ -28,3 +28,17 @@ Backups/
 /release/.staging-windows-*/
 .DS_Store
 Thumbs.db
+*.aac
+*.opus
+*.wma
+*.aiff
+*.alac
+*.m3u
+*.m3u8
+*.pem
+*.key
+*.sqlite*
+*.db
+*.db-*
+library.json
+device.json

@@ -1,46 +1,53 @@
-# Peach Music for Windows
+<p align="center">
+  <img src="assets/icon.png" width="96" alt="">
+</p>
 
-A portable, offline music player for Windows 11 x64, with a dark peach/pink interface, editable library metadata and backups shared with [Peach Music for Android](https://github.com/PeachTheFox/peach-music-android).
+<h1 align="center">Peach Music for Windows</h1>
 
-**[Download Windows 0.5.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.5.0)** · [All releases](https://github.com/PeachTheFox/peach-music-windows/releases) · [User guide](docs/WINDOWS.md) · [Build from source](docs/DEVELOPMENT.md)
+<p align="center">Bring your player and library along in one folder. No installer or account required.</p>
 
-## New in 0.5.0
+<p align="center">
+  <strong><a href="https://github.com/PeachTheFox/peach-music-windows/releases/download/v0.5.0/Peach-Music-0.5.0-Windows-x64.zip">Download 0.5.0 · ZIP · 153.40 MB</a></strong><br>
+  Windows 11 x64 · Unsigned portable build
+</p>
 
-When restoring a backup, choose **Show as missing** to keep entries or **Ignore missing files** to omit unmatched tracks from the library and playlists.
+<p align="center">
+  <a href="docs/WINDOWS.md">User guide</a> ·
+  <a href="https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.5.0">Release notes and checksums</a> ·
+  <a href="docs/DEVELOPMENT.md">Build from source</a> ·
+  <a href="https://github.com/PeachTheFox/peach-music-android">Get Peach for Android</a>
+</p>
 
-## Features
+## Start listening
 
-- Play local MP3, WAV, FLAC, M4A, AAC, OGG and OPUS files. Codec support depends on the format; MP3 is the primary format.
-- Import files/folders, drag audio into the app, or put files directly into its portable Music folder and scan. Imported files are copied; separate originals are kept.
-- Tracks, playlists, Favorites and playlist folders; pinned search, sorting and manual drag ordering.
-- Edit titles, artists and albums inside the library without rewriting audio tags. Set cropped custom covers for tracks, playlists and folders.
-- Compact/full player, seek, previous/next, volume/mute, shuffle, repeat and a draggable queue that reflects actual shuffled playback order.
-- Playing indicators, short transitions and an Add/remove playlists chooser with cover membership checkmarks.
-- Background playback in the system tray. Saved queue/order/position restores paused after reopening.
-- Portable `.peachbackup` archives for metadata, artwork, Favorites, playlist/folder order and sort preferences, with missing-track handling and a safety copy before replacement.
-- Confirmed deletion of audio inside the portable Music folder together with its library entries. Separate imported originals are preserved.
+1. Extract the entire ZIP into a writable folder and open **Peach Music.exe**. Keep the supporting files together.
+2. Drag files into the player or choose **Import music**. Peach copies imports into **Music** and leaves separate originals alone. You can also put files directly in **Music** and scan.
+3. Pick a track. Closing the window keeps the player in the tray. Choose **Quit** in the tray menu to exit.
 
-No account, streaming service or network connection is required to use the app. There is no installer; application data stays alongside the executable.
+**Upgrading?** Export a backup and quit first. Extract the new version into a fresh folder and copy **Data**, **Music**, **Covers** and **Backups** over before you launch it. Deleting a track from disk removes the copy inside **Music**.
 
-## Download and start
+## Make the library yours
 
-1. Open [Windows 0.5.0](https://github.com/PeachTheFox/peach-music-windows/releases/tag/v0.5.0) and download **Peach-Music-0.5.0-Windows-x64.zip** under Assets.
-2. Extract the entire ZIP into a writable folder. Open **Peach Music.exe**, keeping its supporting files together.
-3. Choose **Import music**, import a folder in **Library settings**, drag files into the app, or copy audio into its **Music** folder and scan.
+| | What you can do |
+| --- | --- |
+| Library | Search tracks, mark Favorites and drag playlists and folders into order. |
+| Artwork | Crop covers for tracks, playlists and folders. Edit titles, artists and albums without changing audio tags. |
+| Playback | Switch between compact and full players, shuffle or repeat, and rearrange the queue in playback order. |
 
-The download is about **153.4 MB**; extracted application files occupy about **375.1 MB**, before your music, covers and library data. Windows ZIP releases are unsigned. See each release's checksum asset to verify your download.
+Supported formats include MP3, WAV, FLAC, M4A, AAC, OGG and OPUS. Playback depends on the codec.
 
-## Upgrade and keep your library
+## Move between Android and Windows
 
-Export a backup and quit through the tray menu. Replace application files while keeping **Data, Music, Covers and Backups**. You can also extract to a new folder and copy those four folders before opening the new version.
+Export a `.peachbackup` and copy your audio files separately. Scan or import the files on the other device, then restore the backup. Peach matches identical audio by file contents, even if names and paths change.
 
-Closing the window leaves playback running in the tray. Use the tray menu's **Quit** action to exit before replacing files.
+Backups include metadata, artwork, Favorites, playlists, folder order and sorting preferences. **They contain no audio** and cannot recover deleted files. Keep them private. The queue and resume position stay on each device.
 
-## Backups between Windows and Android
+Restore replaces your library organization. Save a safety copy first, then choose how to handle missing audio.
 
-Export a `.peachbackup`, transfer the exact same audio files separately, and restore on the other device. Tracks match by SHA-256 of their complete audio-file contents, so paths and names may differ. Backup restore replaces library organization after validation and offers a safety copy first. Tracks kept with **Show as missing** can reconnect later.
+- **Show as missing** keeps entries and playlist memberships so you can reconnect files later.
+- **Ignore missing files** leaves unmatched tracks out of the restored library and playlists.
 
-Backups contain metadata and covers, never music. They cannot recover deleted audio. The active queue, resume position and local device paths stay on their own device. Use Windows 0.3.0 or newer for folder covers; Windows 0.4.0 supports the current shared library format. See the [user guide](docs/WINDOWS.md) and [backup specification](docs/BACKUP-FORMAT.md).
+See the [backup format](docs/BACKUP-FORMAT.md) for compatibility details.
 
 ## Versions
 
